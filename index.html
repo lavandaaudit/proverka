@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>GEOPOLITICAL RADAR · LIVE DATA · REAL FEEDS</title>
+    <title>GEOPOLITICAL RADAR · LIVE · 14 РЕАЛЬНИХ ДЖЕРЕЛ</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <style>
         html,
@@ -89,7 +89,7 @@
             position: absolute;
             top: 16px;
             right: 16px;
-            width: 225px;
+            width: 240px;
             font-size: 10px;
             line-height: 1.25;
             color: #6cf;
@@ -157,7 +157,7 @@
         #heatmap {
             position: absolute;
             top: 80px;
-            right: 650px;
+            right: 670px;
             display: grid;
             grid-template-columns: repeat(8, 14px);
             gap: 2px;
@@ -282,7 +282,6 @@
             background: #004466;
         }
 
-        /* Mobile Responsiveness */
         @media screen and (max-width: 1200px) {
             #heatmap {
                 right: 20px;
@@ -414,7 +413,7 @@
 
     <div id="ui-layer">
         <div id="hud">GEOPOLITICAL RADAR · LIVE</div>
-        <div id="hud-sub">тільки реальні дані · 34 слоти → реальні або видалені · без симуляції</div>
+        <div id="hud-sub">тільки реальні дані · 70+ метрик · 14 джерел · без симуляції</div>
         <div id="status">ініціалізація...</div>
 
         <div id="heatmap"></div>
@@ -426,10 +425,13 @@
 
     <script>
         /* ============================================================
-           GEOPOLITICAL RADAR — LIVE EDITION
-           Кожне значення на екрані приходить з реального відкритого API.
+           GEOPOLITICAL RADAR — LIVE EDITION v3 (expanded)
+           Кожне значення приходить з реального відкритого API.
            Жодних Math.random() у даних: якщо джерело недоступне —
            показується "--" і статус OFFLINE, а не вигадане число.
+           Космічна погода вилучена за рішенням власника (це гео-
+           політичний радар). Додано: інформаційний простір,
+           пропаганда, гіоекономіка, сировина, катастрофи, прогнози.
            ============================================================ */
 
         const canvas = document.getElementById('c');
@@ -465,61 +467,67 @@
         /* ================= DATA MODEL ================= */
 
         const D = {
-            gdelt: { conflict: null, conflictCap: false, diplo: null, diploCap: false, tone: null, headlines: [],
-                topics: {}, ts: null },
-            crypto: { btc: null, btcCh: null, eth: null, ethCh: null, gold: null, goldCh: null, btcVol: null, lag: null, ts: null },
+            gdelt: { conflict: null, conflictCap: false, diplo: null, diploCap: false, tone: null, headlines: [], topics: {}, ts: null, throttled: false },
+            crypto: { btc: null, btcCh: null, eth: null, ethCh: null, sol: null, solCh: null, xrp: null, xrpCh: null, bnb: null, bnbCh: null, gold: null, goldCh: null, btcVol: null, lag: null, ts: null },
+            gecko: { mcap: null, mcapCh: null, btcDom: null, ethDom: null, ts: null },
             fng: { value: null, label: null, prev: null, prevLabel: null, ts: null },
-            fx: { usdUah: null, eurUah: null, nbuDate: null, eurUsd: null, ts: null },
-            seismic: { count: null, maxMag: null, maxPlace: null, ts: null },
-            space: { kp: null, kpTime: null, flux: null, xclass: null, ts: null },
-            eonet: { count: null, latest: [], ts: null },
+            fx: { usdUah: null, eurUah: null, plnUah: null, gbpUah: null, xauUah: null, xagUah: null, nbuDate: null, eurUsdEcb: null, gbpUsd: null, usdChf: null, usdCny: null, usdPln: null, usdTry: null, usdJpy: null, ecbDate: null, ts: null },
+            comm: { brent: null, wti: null, spread: null, gas: null, wheat: null, spx: null, vix: null, y10: null, okCount: 0, ts: null },
+            seismic: { count: null, count45: null, maxMag: null, maxPlace: null, ts: null },
+            info: { wikiUa: null, wikiUaDelta: null, wikiEn: null, wikiEnDelta: null, hn: null, hnTop: null, bing6: null, bingLatest: [], ts: null },
+            prop: { tass1h: null, tass24h: null, ts: null },
+            dis: { gdacs: null, red: null, orange: null, eonet: null, eonetLatest: [], ts: null },
             composite: { stability: null, impact: null, supplyVar: null }
         };
 
-        // Тематичні зрізи GDELT (інтенсивність висвітлення, timelinevol, остання точка за 24 год)
-        // Пороги (watch/warn/danger) — калібруються тут в одному місці
-        const TOPIC_THR = { watch: 10, warn: 20, danger: 35 };
+        // Тематичні зрізи GDELT (timelinevol за 24 год; значення = % частка висвітлення)
+        // Реальна шкала: типово 0.1–2.0. Пороги відкалібровані за фактичними вимірами.
+        const TOPIC_THR = { watch: 1.2, warn: 2.0, danger: 3.5 };
         const GDELT_TOPICS = [
-            { key: 'coverage', q: '(airstrike OR shelling OR missile OR offensive OR artillery OR drone)', label: 'Насиченість репортажів', thr: { watch: 12, warn: 22, danger: 35 } },
-            { key: 'unrest', q: '(protest OR riot OR demonstration OR uprising)', label: 'Протести/безлади', thr: TOPIC_THR },
-            { key: 'cyber', q: '(cyberattack OR ransomware OR "data breach" OR hacking)', label: 'Кібератаки (згадки)', thr: TOPIC_THR },
-            { key: 'supply', q: '("supply chain" OR logistics OR shipping OR blockade)', label: 'Ланцюги постачання', thr: TOPIC_THR },
-            { key: 'bio', q: '(outbreak OR epidemic OR pandemic)', label: 'Біо-ризик (епідемії)', thr: TOPIC_THR },
-            { key: 'treaty', q: '(treaty OR "international agreement" OR accord)', label: 'Договори', thr: TOPIC_THR },
-            { key: 'sanctions', q: '(sanctions OR embargo)', label: 'Санкційний тиск', thr: TOPIC_THR },
-            { key: 'embassy', q: '(embassy OR consulate OR ambassador)', label: 'Активність посольств', thr: TOPIC_THR },
-            { key: 'alliance', q: '(NATO OR alliance OR "mutual defense" OR pact)', label: 'Альянси', thr: TOPIC_THR },
-            { key: 'finstress', q: '(default OR bankruptcy OR downgrade OR "credit rating")', label: 'Фінансовий стрес', thr: TOPIC_THR }
+            { key: 'coverage', q: '(airstrike OR shelling OR missile OR offensive OR artillery OR drone)', label: 'Насиченість репортажів, %', thr: { watch: 2, warn: 3.5, danger: 6 } },
+            { key: 'unrest', q: '(protest OR riot OR demonstration OR uprising)', label: 'Протести/безлади, %', thr: TOPIC_THR },
+            { key: 'cyber', q: '(cyberattack OR ransomware OR "data breach" OR hacking)', label: 'Кібератаки, %', thr: TOPIC_THR },
+            { key: 'supply', q: '("supply chain" OR logistics OR shipping OR blockade)', label: 'Ланцюги постачання, %', thr: TOPIC_THR },
+            { key: 'bio', q: '(outbreak OR epidemic OR pandemic)', label: 'Біо-ризик (епідемії), %', thr: TOPIC_THR },
+            { key: 'treaty', q: '(treaty OR "international agreement" OR accord)', label: 'Договори, %', thr: TOPIC_THR },
+            { key: 'sanctions', q: '(sanctions OR embargo)', label: 'Санкційний тиск, %', thr: TOPIC_THR },
+            { key: 'embassy', q: '(embassy OR consulate OR ambassador)', label: 'Активність посольств, %', thr: TOPIC_THR },
+            { key: 'alliance', q: '(NATO OR alliance OR "mutual defense" OR pact)', label: 'Альянси, %', thr: TOPIC_THR },
+            { key: 'finstress', q: '(default OR bankruptcy OR downgrade OR "credit rating")', label: 'Фінансовий стрес, %', thr: TOPIC_THR },
+            { key: 'nuclear', q: '(nuclear OR IAEA OR "nuclear plant")', label: 'Ядерний фактор, %', thr: TOPIC_THR },
+            { key: 'energy', q: '("energy crisis" OR blackout OR "power grid")', label: 'Енергокриза, %', thr: TOPIC_THR },
+            { key: 'migration', q: '(refugee OR migrant OR displacement)', label: 'Міграційний тиск, %', thr: TOPIC_THR }
         ];
 
-        // Слоти старої фейкової версії, для яких НЕ існує вільних джерел — чесно видалені
-        const REMOVED = [
-            ['Propaganda Density', 'немає об\'єктивного відкритого API'],
-            ['System Polarization', 'немає об\'єктивного відкритого API'],
-            ['Network Integrity', 'IODA API змінено, Cloudflare Radar потребує токен'],
-            ['Firewall / Intrusion / Autonomy / Encryption', 'закриті дані, вільних фідів немає'],
-            ['Displacement Rate', 'UNHCR API нестабільний (403), дані лише річні'],
-            ['Renewable Mix / Storage Reserve', 'ENTSO-E / ElectricityMaps потребують токени']
-        ];
-
+        /* ================= SOURCES REGISTRY (14) =================
+           proxy: true → джерело без CORS-заголовків, працює через
+           ланцюг публічних проксі; може бути OFF, якщо всі проксі лягли.
+           ========================================================= */
         const SOURCES = {
             gdelt: { name: 'GDELT DOC 2.0', cadence: 300 },
             binance: { name: 'Binance API', cadence: 30 },
+            gecko: { name: 'CoinGecko Global', cadence: 600 },
             fng: { name: 'Fear & Greed', cadence: 600 },
             usgs: { name: 'USGS Earthquakes', cadence: 300 },
-            noaa: { name: 'NOAA SWPC', cadence: 300 },
-            nbu: { name: 'НБУ (офіційний курс)', cadence: 1800 },
-            eonet: { name: 'NASA EONET', cadence: 900 }
+            nbu: { name: 'НБУ офіційний курс', cadence: 1800 },
+            ecb: { name: 'ECB reference rates', cadence: 1800 },
+            yahoo: { name: 'Yahoo Finance (proxy)', cadence: 300 },
+            eonet: { name: 'NASA EONET', cadence: 900 },
+            gdacs: { name: 'GDACS disasters', cadence: 900 },
+            wiki: { name: 'Wikipedia Pageviews', cadence: 1800 },
+            hn: { name: 'Hacker News (Algolia)', cadence: 900 },
+            tass: { name: 'TASS EN (GDELT domain)', cadence: 600 },
+            bing: { name: 'Bing News RSS (proxy)', cadence: 600 }
         };
 
         const state = {};
-        Object.keys(SOURCES).forEach(k => state[k] = { status: 'wait', lastOk: null, fails: 0 });
+        Object.keys(SOURCES).forEach(k => state[k] = { status: 'wait', lastOk: null, fails: 0, retries: 0 });
 
         /* ================= HISTORY (persisted) ================= */
 
         const HISTORY_LIMIT = 50;
-        const HKEY = 'georadar_live_hist_v2';
-        let histories = { conflict: [], diplo: [], tone: [], btc: [], fng: [], kp: [], quakes: [], gold: [], supply: [] };
+        const HKEY = 'georadar_live_hist_v3';
+        let histories = { conflict: [], diplo: [], tone: [], btc: [], fng: [], quakes: [], gold: [], supply: [], prop: [], vix: [] };
         try {
             const saved = JSON.parse(localStorage.getItem(HKEY) || 'null');
             if (saved && saved.histories) {
@@ -551,7 +559,7 @@
             twinkle: Math.random() * 0.02 + 0.005
         });
 
-        const formulas = ["ΔG = Σ P_i log(P_i)", "Ψ = exp(-iHt)", "FLOW = ∂Ω/∂t", "∇·E = ρ/ε₀", "GDELT_SYNC", "Kp = Σ aᵢ/4", "M = log₁₀(A)"];
+        const formulas = ["ΔG = Σ P_i log(P_i)", "FLOW = ∂Ω/∂t", "GDELT_SYNC", "χ² = Σ(O−E)²/E", "σ(USD/UAH)", "LIVE≈REAL", "R = Σ w_i·s_i"];
         const formulaObjs = formulas.map(f => ({
             text: f, x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
             alpha: 0, phase: Math.random() * 6.28
@@ -588,6 +596,14 @@
             if (v === null || v === undefined || isNaN(v)) return `<span class="val-na">--</span>`;
             return Number(v).toFixed(dec) + suffix;
         }
+        function fmtUsd(v) {
+            if (v === null || v === undefined || isNaN(v)) return `<span class="val-na">--</span>`;
+            return '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 });
+        }
+        function fmtDelta(v) {
+            if (v === null || v === undefined || isNaN(v)) return '';
+            return ` <span class="age">${v >= 0 ? '+' : ''}${v.toFixed(1)}% 7д</span>`;
+        }
 
         function updateHeatmap() {
             heatmapDiv.innerHTML = '';
@@ -599,33 +615,66 @@
             });
         }
 
-        /* ================= FETCH CORE ================= */
+        /* ================= FETCH CORE =================
+           Ланцюг: прямий запит → allorigins → codetabs → cors.eu.org.
+           Джерела без CORS-заголовків працюють лише через проксі;
+           якщо всі проксі недоступні — метрика чесно показує "--".
+           ================================================= */
 
-        const PROXY = 'https://api.allorigins.win/raw?url=';
+        const PROXY_BUILDERS = [
+            u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+            u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
+            u => 'https://cors.eu.org/' + u
+        ];
+        // здоров'я кожного проксі окремо: після невдачі пауза 30 с на нього,
+        // решта проксі продовжують працювати (GDELT 429 не "отруює" Yahoo)
+        const PROXY_HEALTH = PROXY_BUILDERS.map(() => ({ skipUntil: 0 }));
 
-        async function fetchJson(url, { timeout = 9000, allowProxy = true } = {}) {
-            // 1) прямий запит (усі джерела нижче мають Access-Control-Allow-Origin: *)
+        async function fetchText(url, { timeout = 12000, allowProxy = true } = {}) {
             try {
                 const ctrl = new AbortController();
                 const to = setTimeout(() => ctrl.abort(), timeout);
                 const r = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
                 clearTimeout(to);
                 if (!r.ok) throw new Error('HTTP ' + r.status);
-                const txt = await r.text();
-                return JSON.parse(txt); // 429/текст помилки → JSON.parse кине виняток
+                return await r.text();
             } catch (directErr) {
                 if (!allowProxy) throw directErr;
-                // 2) резервний CORS-проксі (corsproxy.io у старій версії помер — вимагає API-ключ)
-                const ctrl = new AbortController();
-                const to = setTimeout(() => ctrl.abort(), timeout);
-                const r = await fetch(PROXY + encodeURIComponent(url), { signal: ctrl.signal, cache: 'no-store' });
-                clearTimeout(to);
-                if (!r.ok) throw new Error('proxy HTTP ' + r.status);
-                return await r.json();
+                let lastErr = directErr;
+                let alive = 0;
+                for (let i = 0; i < PROXY_BUILDERS.length; i++) {
+                    if (Date.now() < PROXY_HEALTH[i].skipUntil) continue;
+                    alive++;
+                    try {
+                        const ctrl = new AbortController();
+                        const to = setTimeout(() => ctrl.abort(), timeout + 8000);
+                        const r = await fetch(PROXY_BUILDERS[i](url), { signal: ctrl.signal, cache: 'no-store' });
+                        clearTimeout(to);
+                        if (!r.ok) {
+                            // 429 — це ліміт САМОГО джерела (проксі живий, просто інший IP
+                            // теж тротлиться). Не травимо проксі, щоб Yahoo/Bing не страждали.
+                            if (r.status === 429) { PROXY_HEALTH[i].skipUntil = 0; }
+                            throw new Error('proxy HTTP ' + r.status);
+                        }
+                        PROXY_HEALTH[i].skipUntil = 0;
+                        return await r.text();
+                    } catch (e) {
+                        lastErr = e;
+                        if (!PROXY_HEALTH[i].skipUntil) PROXY_HEALTH[i].skipUntil = Date.now() + 30000;
+                    }
+                }
+                if (alive === 0) lastErr = new Error('усі проксі в паузі (per-proxy cooldown)');
+                throw lastErr;
             }
         }
 
+        async function fetchJson(url, opts = {}) {
+            const txt = await fetchText(url, opts);
+            return JSON.parse(txt); // помилкова HTML-сторінка → виняток, не фейк
+        }
+
         const sleep = ms => new Promise(res => setTimeout(res, ms));
+        const jitter = () => Math.floor(Math.random() * 1500);
 
         function parseGdeltDate(s) {
             if (!s) return null;
@@ -634,18 +683,26 @@
             return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
         }
 
+        function parseXmlItems(xml) {
+            const doc = new DOMParser().parseFromString(xml, 'text/xml');
+            return Array.from(doc.getElementsByTagName('item')).map(it => ({
+                title: (it.getElementsByTagName('title')[0] || {}).textContent || '',
+                link: (it.getElementsByTagName('link')[0] || {}).textContent || '',
+                pub: new Date((it.getElementsByTagName('pubDate')[0] || {}).textContent || '')
+            })).filter(x => !isNaN(x.pub.getTime()));
+        }
+
         /* ================= COMPOSITE (прозорі формули з реальних входів) ================= */
 
         function computeComposite() {
             const g = D.gdelt;
             const clamp01 = x => Math.max(0, Math.min(1, x));
-            // STABILITY = 100 - зважений стрес з 5 реальних фідів (ваги нормуються на доступні)
+            // STABILITY = 100 − зважений стрес з 4 реальних фідів (космічна погода вилучена)
             const parts = [
-                [0.30, g.conflict !== null ? clamp01(g.conflict / 250) : null],
+                [0.40, g.conflict !== null ? clamp01(g.conflict / 250) : null],
                 [0.25, g.tone !== null ? clamp01(Math.abs(Math.min(g.tone, 0)) / 8) : null],
-                [0.25, D.fng.value !== null ? clamp01((100 - D.fng.value) / 100) : null],
-                [0.10, D.space.kp !== null ? clamp01(D.space.kp / 9) : null],
-                [0.10, D.seismic.count !== null ? clamp01(D.seismic.count / 300) : null]
+                [0.20, D.fng.value !== null ? clamp01((100 - D.fng.value) / 100) : null],
+                [0.15, D.seismic.count !== null ? clamp01(D.seismic.count / 300) : null]
             ];
             let acc = 0, w = 0;
             parts.forEach(p => { if (p[1] !== null && p[1] !== undefined) { acc += p[0] * p[1]; w += p[0]; } });
@@ -664,21 +721,34 @@
 
         /* ================= SOURCE FETCHERS (real APIs) ================= */
 
-        // 1. GDELT DOC 2.0 — глобальна база новин (оновлюється кожні 15 хв, ліміт 1 запит/5 с)
-        // Ланцюг запитів: 2 списки статей + тон + 10 тематичних зрізів, пауза 8 с між запитами.
-        // Окремі збої не гублять решту: статус LIVE, якщо хоч 1 запит вдався.
+        // 1. GDELT DOC 2.0 — глобальна база новин (ліміт 1 запит/5 с на IP!)
+        // Цикл: 2 списки статей + тон + 4 теми, що ротаціонно оновлюються
+        // (повний набір 13 тем оновлюється за ~3 цикли = 15 хв).
+        // 429-захист: якщо всі запити циклу впали — пауза 2 хв, статус STALE.
+        // Кожен запит має автопадіння на CORS-проксі (інший IP минає ліміт).
+        let gdeltThrottleUntil = 0;
+        let topicCursor = 0;
+
         async function fetchGDELT() {
+            if (Date.now() < gdeltThrottleUntil) {
+                D.gdelt.throttled = true;
+                throw new Error('GDELT: 429-throttle, пауза ' + Math.ceil((gdeltThrottleUntil - Date.now()) / 1000) + 'с');
+            }
+            D.gdelt.throttled = false;
             const base = 'https://api.gdeltproject.org/api/v2/doc/doc';
             const mk = (query, mode, timespan, max) =>
                 base + '?query=' + encodeURIComponent(query + ' sourcelang:eng') +
                 '&mode=' + mode + '&format=json&timespan=' + timespan +
                 (max ? '&maxrecords=' + max : '') + (mode === 'ArtList' ? '&sort=DateDesc' : '');
 
-            let okCount = 0;
+            let okCount = 0, failCount = 0, proxyFails = 0;
+            // якщо 2 підряд спроби через проксі провалилися (їхні IP теж тротлляться GDELT),
+            // решта ланцюга йде тільки напряму — цикл не зависає на хвилини
+            const gFetch = url => fetchJson(url, { timeout: 9000, allowProxy: proxyFails < 2 });
 
             // 1а. Збройний конфлікт: кількість згадок за 1 год + свіжі заголовки
             try {
-                const a1 = await fetchJson(mk('(airstrike OR shelling OR missile OR offensive OR artillery OR drone)', 'ArtList', '1h', 250));
+                const a1 = await gFetch(mk('(airstrike OR shelling OR missile OR offensive OR artillery OR drone)', 'ArtList', '1h', 250));
                 const arts = (a1 && Array.isArray(a1.articles)) ? a1.articles : null;
                 if (!arts) throw new Error('no articles');
                 D.gdelt.conflict = arts.length;
@@ -690,43 +760,61 @@
                     date: parseGdeltDate(a.seendate)
                 }));
                 okCount++;
-            } catch (e) { console.warn('[gdelt] armed:', e.message); }
-            await sleep(8000);
+            } catch (e) { failCount++; proxyFails++; console.warn('[gdelt] armed:', e.message); }
+            await sleep(7000 + jitter());
 
             // 1б. Дипломатія: кількість згадок за 1 год
             try {
-                const a2 = await fetchJson(mk('(sanctions OR diplomat OR treaty OR negotiation OR embassy)', 'ArtList', '1h', 250));
+                const a2 = await gFetch(mk('(sanctions OR diplomat OR treaty OR negotiation OR embassy)', 'ArtList', '1h', 250));
                 const arts2 = (a2 && Array.isArray(a2.articles)) ? a2.articles : null;
                 if (!arts2) throw new Error('no articles');
                 D.gdelt.diplo = arts2.length;
                 D.gdelt.diploCap = arts2.length >= 250;
                 okCount++;
-            } catch (e) { console.warn('[gdelt] diplo:', e.message); }
-            await sleep(8000);
+            } catch (e) { failCount++; proxyFails++; console.warn('[gdelt] diplo:', e.message); }
+            await sleep(7000 + jitter());
 
             // 1в. Тон конфліктних новин (остання точка добового тренду)
             try {
-                const t1 = await fetchJson(mk('(war OR conflict OR airstrike)', 'timelinetone', '1d'));
+                const t1 = await gFetch(mk('(war OR conflict OR airstrike)', 'timelinetone', '1d'));
                 const tl = t1 && t1.timeline && t1.timeline[0] && Array.isArray(t1.timeline[0].data) ? t1.timeline[0].data : null;
                 if (!tl || !tl.length) throw new Error('no tone series');
                 D.gdelt.tone = parseFloat(tl[tl.length - 1].value);
                 okCount++;
-            } catch (e) { console.warn('[gdelt] tone:', e.message); }
-            await sleep(8000);
+            } catch (e) { failCount++; proxyFails++; console.warn('[gdelt] tone:', e.message); }
+            await sleep(7000 + jitter());
 
-            // 1г. Тематичні зрізи: інтенсивність висвітлення (без ліміту кількості)
-            for (const tp of GDELT_TOPICS) {
+            // 1г. Вихід пропаганди: TASS EN у GDELT (рахується з полів seendate)
+            try {
+                const tp1 = await gFetch(mk('domain:tass.com', 'ArtList', '24h', 250));
+                const artsT = (tp1 && Array.isArray(tp1.articles)) ? tp1.articles : null;
+                if (!artsT) throw new Error('no articles');
+                const now = Date.now();
+                const dates = artsT.map(a => parseGdeltDate(a.seendate)).filter(Boolean);
+                D.prop.tass24h = dates.filter(x => now - x.getTime() <= 86400e3).length;
+                D.prop.tass1h = dates.filter(x => now - x.getTime() <= 3600e3).length;
+                okCount++;
+            } catch (e) { failCount++; proxyFails++; console.warn('[gdelt] tass:', e.message); }
+            await sleep(7000 + jitter());
+
+            // 1д. 4 тематичні зрізи за ротацією (timelinevol за 24 год, значення у %)
+            for (let i = 0; i < 4; i++) {
+                const tp = GDELT_TOPICS[(topicCursor + i) % GDELT_TOPICS.length];
                 try {
-                    const v = await fetchJson(mk(tp.q, 'timelinevol', '1d'));
+                    const v = await gFetch(mk(tp.q, 'timelinevol', '1d'));
                     const tl = v && v.timeline && v.timeline[0] && Array.isArray(v.timeline[0].data) ? v.timeline[0].data : null;
                     if (!tl || !tl.length) throw new Error('no series');
                     D.gdelt.topics[tp.key] = parseFloat(tl[tl.length - 1].value);
                     okCount++;
-                } catch (e) { console.warn('[gdelt] ' + tp.key + ':', e.message); }
-                await sleep(6000); // ліміт GDELT: 1 запит кожні 5 с
+                } catch (e) { failCount++; proxyFails++; console.warn('[gdelt] ' + tp.key + ':', e.message); }
+                await sleep(6500 + jitter());
             }
+            topicCursor = (topicCursor + 4) % GDELT_TOPICS.length;
 
+            // усі запити впали → ймовірний 429 по IP: пауза 2 хв
+            if (okCount === 0 && failCount >= 2) gdeltThrottleUntil = Date.now() + 120000;
             if (okCount === 0) throw new Error('GDELT: усі запити не вдалься');
+
             computeComposite();
             D.gdelt.ts = Date.now();
             pushH('conflict', D.gdelt.conflict);
@@ -736,10 +824,10 @@
             saveHistories();
         }
 
-        // 2. Binance — BTC/ETH/GOLD(EUR) у реальному часі + вимірювання латентності каналу
+        // 2. Binance — BTC/ETH/SOL/XRP/BNB/GOLD(PAXG)/EUR у реальному часі
         async function fetchBinance() {
             const url = 'https://api.binance.com/api/v3/ticker/24hr?symbols=' +
-                encodeURIComponent('["BTCUSDT","ETHUSDT","PAXGUSDT","EURUSDT"]');
+                encodeURIComponent('["BTCUSDT","ETHUSDT","SOLUSDT","XRPUSDT","BNBUSDT","PAXGUSDT","EURUSDT"]');
             const t0 = performance.now();
             const d = await fetchJson(url);
             D.crypto.lag = Math.round(performance.now() - t0); // реальна затримка з вашого браузера
@@ -751,20 +839,34 @@
             D.crypto.btcCh = parseFloat(btc.priceChangePercent);
             D.crypto.eth = parseFloat(eth.lastPrice);
             D.crypto.ethCh = parseFloat(eth.priceChangePercent);
+            if (m.SOLUSDT) { D.crypto.sol = parseFloat(m.SOLUSDT.lastPrice); D.crypto.solCh = parseFloat(m.SOLUSDT.priceChangePercent); }
+            if (m.XRPUSDT) { D.crypto.xrp = parseFloat(m.XRPUSDT.lastPrice); D.crypto.xrpCh = parseFloat(m.XRPUSDT.priceChangePercent); }
+            if (m.BNBUSDT) { D.crypto.bnb = parseFloat(m.BNBUSDT.lastPrice); D.crypto.bnbCh = parseFloat(m.BNBUSDT.priceChangePercent); }
             if (gold) {
                 D.crypto.gold = parseFloat(gold.lastPrice);
                 D.crypto.goldCh = parseFloat(gold.priceChangePercent);
             }
             const lo = parseFloat(btc.lowPrice);
             D.crypto.btcVol = lo > 0 ? (parseFloat(btc.highPrice) - lo) / lo * 100 : null;
-            if (eur) D.fx.eurUsd = parseFloat(eur.lastPrice);
             D.crypto.ts = Date.now();
             pushH('btc', D.crypto.btcCh);
             pushH('gold', D.crypto.goldCh);
             saveHistories();
         }
 
-        // 3. Crypto Fear & Greed Index (alternative.me)
+        // 3. CoinGecko Global — капіталізація ринку + домінування
+        async function fetchCoinGecko() {
+            const d = await fetchJson('https://api.coingecko.com/api/v3/global');
+            if (!d || !d.data) throw new Error('CoinGecko: no data');
+            D.gecko.mcap = d.data.total_market_cap && d.data.total_market_cap.usd;
+            D.gecko.mcapCh = d.data.market_cap_change_percentage_24h_usd;
+            const mc = d.data.market_cap_percentage || {};
+            D.gecko.btcDom = mc.btc !== undefined ? mc.btc : null;
+            D.gecko.ethDom = mc.eth !== undefined ? mc.eth : null;
+            D.gecko.ts = Date.now();
+        }
+
+        // 4. Crypto Fear & Greed Index (alternative.me)
         async function fetchFNG() {
             const d = await fetchJson('https://api.alternative.me/fng/?limit=2');
             if (!d || !d.data || !d.data[0]) throw new Error('FNG: empty');
@@ -777,12 +879,14 @@
             saveHistories();
         }
 
-        // 4. USGS — сейсмічна активність за 24 години
+        // 5. USGS — сейсмічна активність за 24 години (2.5+, 4.5+, максимум)
         async function fetchUSGS() {
             const start = new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 19);
             const c = await fetchJson(`https://earthquake.usgs.gov/fdsnws/event/1/count?format=geojson&starttime=${start}&minmagnitude=2.5`);
             if (c === null || c.count === undefined) throw new Error('USGS: no count');
             D.seismic.count = c.count;
+            const c45 = await fetchJson(`https://earthquake.usgs.gov/fdsnws/event/1/count?format=geojson&starttime=${start}&minmagnitude=4.5`);
+            if (c45 && c45.count !== undefined) D.seismic.count45 = c45.count;
             const q = await fetchJson(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${start}&minmagnitude=4&orderby=magnitude&limit=1`);
             if (q && q.features && q.features[0]) {
                 D.seismic.maxMag = q.features[0].properties.mag;
@@ -794,51 +898,173 @@
             saveHistories();
         }
 
-        // 5. NOAA SWPC — космічна погода: Kp-індекс + рентгенівський потік сонця
-        async function fetchNOAA() {
-            const kp = await fetchJson('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json');
-            if (!Array.isArray(kp) || !kp.length) throw new Error('NOAA: no Kp');
-            const lastKp = kp[kp.length - 1];
-            D.space.kp = (lastKp.estimated_kp !== undefined ? lastKp.estimated_kp : lastKp.kp_index);
-            D.space.kpTime = lastKp.time_tag;
-
-            const xr = await fetchJson('https://services.swpc.noaa.gov/json/goes/primary/xrays-1-day.json');
-            if (!Array.isArray(xr) || !xr.length) throw new Error('NOAA: no xrays');
-            const long = xr.filter(p => p.energy === '0.1-0.8nm');
-            const lastX = (long.length ? long : xr)[(long.length ? long : xr).length - 1];
-            const f = lastX.observed_flux !== undefined ? lastX.observed_flux : lastX.flux;
-            D.space.flux = f;
-            D.space.xclass = f >= 1e-4 ? 'X' : f >= 1e-5 ? 'M' : f >= 1e-6 ? 'C' : f >= 1e-7 ? 'B' : 'A';
-            D.space.ts = Date.now();
-            pushH('kp', D.space.kp);
-            computeComposite();
-            saveHistories();
-        }
-
-        // 6. Національний банк України — офіційний курс (оновлюється щодня)
+        // 6. Національний банк України — офіційний курс (1 запит → 6 метрик,
+        // включно із золото XAU та срібло XAG в гривнях за тройську унцію)
         async function fetchNBU() {
             const d = await fetchJson('https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json');
             if (!Array.isArray(d) || !d.length) throw new Error('NBU: empty');
-            const usd = d.find(x => x.cc === 'USD');
-            const eur = d.find(x => x.cc === 'EUR');
+            const g = cc => d.find(x => x.cc === cc);
+            const usd = g('USD'), eur = g('EUR'), pln = g('PLN'), gbp = g('GBP'), xau = g('XAU'), xag = g('XAG');
             if (!usd) throw new Error('NBU: no USD');
             D.fx.usdUah = usd.rate;
             D.fx.eurUah = eur ? eur.rate : null;
+            D.fx.plnUah = pln ? pln.rate : null;
+            D.fx.gbpUah = gbp ? gbp.rate : null;
+            D.fx.xauUah = xau ? xau.rate : null;
+            D.fx.xagUah = xag ? xag.rate : null;
             D.fx.nbuDate = usd.exchangedate || '';
             D.fx.ts = Date.now();
         }
 
-        // 7. NASA EONET — активні природні події світу
+        // 7. ЄЦБ (frankfurter.dev) — офіційні довідкові курси EUR
+        async function fetchECB() {
+            const d = await fetchJson('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR,GBP,CHF,CNY,PLN,TRY,JPY');
+            if (!d || !d.rates) throw new Error('ECB: no rates');
+            D.fx.eurUsdEcb = d.rates.EUR ? 1 / d.rates.EUR : null;  // EUR/USD
+            D.fx.gbpUsd = d.rates.GBP ? 1 / d.rates.GBP : null;    // GBP/USD
+            D.fx.usdChf = d.rates.CHF || null;
+            D.fx.usdCny = d.rates.CNY || null;
+            D.fx.usdPln = d.rates.PLN || null;
+            D.fx.usdTry = d.rates.TRY || null;
+            D.fx.usdJpy = d.rates.JPY || null;
+            D.fx.ecbDate = d.date || '';
+            D.fx.ts = Date.now();
+        }
+
+        // 8. Yahoo Finance через проксі-ланцюг — сировина та фінансові ринки.
+        // Прямий браузерний запит неможливий (немає CORS), тому йде через проксі.
+        const YAHOO_SYMBOLS = [
+            { sym: 'BZ=F', key: 'brent', label: 'Brent' },
+            { sym: 'CL=F', key: 'wti', label: 'WTI' },
+            { sym: 'NG=F', key: 'gas', label: 'Henry Hub Gas' },
+            { sym: 'ZW=F', key: 'wheat', label: 'Wheat' },
+            { sym: '^GSPC', key: 'spx', label: 'S&P 500' },
+            { sym: '^VIX', key: 'vix', label: 'VIX' },
+            { sym: '^TNX', key: 'y10', label: '10Y Yield', div: 10 }
+        ];
+        async function fetchCommodities() {
+            let ok = 0;
+            for (const s of YAHOO_SYMBOLS) { // по одному, з паузами: не молотимо проксі паралельними ударами
+                for (let attempt = 0; attempt < 2; attempt++) { // per-symbol ретрай: проксі флапає
+                    try {
+                        const d = await fetchJson('https://query1.finance.yahoo.com/v8/finance/chart/' +
+                            encodeURIComponent(s.sym) + '?interval=1d&range=2d', { timeout: 15000 });
+                        const price = d && d.chart && d.chart.result && d.chart.result[0] &&
+                            d.chart.result[0].meta ? d.chart.result[0].meta.regularMarketPrice : null;
+                        if (price === null || price === undefined) throw new Error('no price');
+                        D.comm[s.key] = s.div ? price / s.div : price;
+                        ok++;
+                        break;
+                    } catch (e) {
+                        console.warn('[yahoo] ' + s.label + ' (спроба ' + (attempt + 1) + '):', e.message);
+                        if (attempt === 0) await sleep(3000);
+                    }
+                }
+                await sleep(400);
+            }
+            D.comm.okCount = ok;
+            D.comm.spread = (D.comm.brent !== null && D.comm.wti !== null) ? D.comm.brent - D.comm.wti : null;
+            if (ok === 0) throw new Error('Yahoo: усі котирування не вдалься (проксі недоступні)');
+            D.comm.ts = Date.now();
+            pushH('vix', D.comm.vix);
+            saveHistories();
+        }
+
+        // 9. NASA EONET — активні природні події світу
         async function fetchEONET() {
             const d = await fetchJson('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=50&days=30');
             const ev = d && Array.isArray(d.events) ? d.events : null;
             if (!ev) throw new Error('EONET: no events');
-            D.eonet.count = ev.length;
-            D.eonet.latest = ev.slice(0, 3).map(e => ({
+            D.dis.eonet = ev.length;
+            D.dis.eonetLatest = ev.slice(0, 3).map(e => ({
                 title: e.title || '',
                 cat: e.categories && e.categories[0] ? e.categories[0].title : ''
             }));
-            D.eonet.ts = Date.now();
+            D.dis.ts = Date.now();
+        }
+
+        // 10. GDACS — глобальні катастрофи з рівнями алертів (CORS: echo Origin)
+        async function fetchGDACS() {
+            const d = await fetchJson('https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH', { timeout: 15000 });
+            const f = d && Array.isArray(d.features) ? d.features : null;
+            if (!f) throw new Error('GDACS: no features');
+            D.dis.gdacs = f.length;
+            D.dis.red = f.filter(x => (x.properties.alertlevel || '').toLowerCase() === 'red').length;
+            D.dis.orange = f.filter(x => (x.properties.alertlevel || '').toLowerCase() === 'orange').length;
+            D.dis.ts = Date.now();
+        }
+
+        // 11. Wikipedia Pageviews — увага світу до війни (офіційна статистика Вікімедіа)
+        const WIKI_ARTICLES = [
+            { key: 'wikiUa', lang: 'uk', titles: ['Російсько-українська війна (з 2014)', 'Російсько-українська війна'] },
+            { key: 'wikiEn', lang: 'en', titles: ['Russian invasion of Ukraine', 'Russo-Ukrainian War'] }
+        ];
+        async function fetchWiki() {
+            const end = new Date(Date.now() - 2 * 86400000);   // статистика переглядів лагає 1-2 доби
+            const start = new Date(end.getTime() - 12 * 86400000);
+            const fmt = d => d.toISOString().slice(0, 10).replace(/-/g, '');
+            let got = 0;
+            for (const a of WIKI_ARTICLES) {
+                for (const t of a.titles) {
+                    try {
+                        const u = 'https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/' +
+                            a.lang + '.wikipedia/all-access/user/' +
+                            encodeURIComponent(t.replace(/ /g, '_')) +
+                            '/daily/' + fmt(start) + '/' + fmt(end);
+                        const d = await fetchJson(u, { timeout: 12000 });
+                        const items = (d.items || []).filter(x => x.views > 0);
+                        if (!items.length) continue;
+                        const last3 = items.slice(-3).map(x => x.v !== undefined ? x.v : x.views);
+                        const prev7 = items.slice(0, -3).map(x => x.v !== undefined ? x.v : x.views);
+                        D.info[a.key] = last3[last3.length - 1];
+                        const avg = arr => arr.reduce((s, v) => s + v, 0) / arr.length;
+                        D.info[a.key + 'Delta'] = prev7.length ? (avg(last3) / avg(prev7) - 1) * 100 : null;
+                        got++;
+                        break;
+                    } catch (e) { console.warn('[wiki] ' + a.key + ' "' + t + '":', e.message); }
+                }
+            }
+            if (got === 0) throw new Error('Wiki: жодної статті не отримано');
+            D.info.ts = Date.now();
+        }
+
+        // 12. Hacker News (Algolia) — згадки Ukraine в tech-медіа за 24 год
+        async function fetchHN() {
+            const since = Math.floor(Date.now() / 1000) - 86400;
+            const d = await fetchJson('https://hn.algolia.com/api/v1/search_by_date?query=ukraine&tags=story&hitsPerPage=1&numericFilters=created_at_i%3E' + since);
+            if (!d || d.nbHits === undefined) throw new Error('HN: no nbHits');
+            D.info.hn = d.nbHits;
+            if (d.hits && d.hits[0]) D.info.hnTop = (d.hits[0].title || '').slice(0, 60);
+            D.info.ts = Date.now();
+        }
+
+        // 13. TASS EN через GDELT (domain:tass.com) — вихід пропаганди.
+        // Браузер досягає GDELT напряму (CORS: *), російські ЗМІ блокують
+        // публічні CORS-проксі, тому RSS-шлях тут не працює.
+        async function fetchTASS() {
+            const q = encodeURIComponent('domain:tass.com sourcelang:eng');
+            const d = await fetchJson('https://api.gdeltproject.org/api/v2/doc/doc?query=' + q +
+                '&mode=ArtList&format=json&timespan=24h&maxrecords=250&sort=DateDesc', { timeout: 9000 });
+            const arts = d && Array.isArray(d.articles) ? d.articles : null;
+            if (!arts) throw new Error('TASS/GDELT: no articles');
+            const now = Date.now();
+            const dates = arts.map(a => parseGdeltDate(a.seendate)).filter(Boolean);
+            D.prop.tass24h = dates.filter(x => now - x.getTime() <= 86400e3).length;
+            D.prop.tass1h = dates.filter(x => now - x.getTime() <= 3600e3).length;
+            D.prop.ts = Date.now();
+            pushH('prop', D.prop.tass24h);
+            saveHistories();
+        }
+
+        // 14. Bing News RSS — швидкість новинного циклу Ukraine + резервні заголовки
+        async function fetchBing() {
+            const xml = await fetchText('https://www.bing.com/news/search?q=ukraine&format=rss&setlang=en', { timeout: 15000 });
+            const items = parseXmlItems(xml);
+            if (!items.length) throw new Error('Bing: empty feed');
+            const now = Date.now();
+            D.info.bing6 = items.filter(x => now - x.pub.getTime() <= 6 * 3600e3).length;
+            D.info.bingLatest = items.slice(0, 4).map(x => ({ title: x.title, url: x.link, date: x.pub }));
+            D.info.ts = Date.now();
         }
 
         /* ================= SCHEDULER ================= */
@@ -854,26 +1080,40 @@
             s.status = (Date.now() - s.lastOk > staleMs * 1.5) ? 'off' : 'stale';
         }
 
-        async function runSource(name) {
+        const FETCHERS = {
+            gdelt: fetchGDELT, binance: fetchBinance, gecko: fetchCoinGecko, fng: fetchFNG,
+            usgs: fetchUSGS, nbu: fetchNBU, ecb: fetchECB, yahoo: fetchCommodities,
+            eonet: fetchEONET, gdacs: fetchGDACS, wiki: fetchWiki, hn: fetchHN,
+            tass: fetchTASS, bing: fetchBing
+        };
+
+        async function runSource(name, isRetry = false) {
             if (document.hidden) return; // не витрачаємо квоти, коли вкладка закрита
             try {
-                await { gdelt: fetchGDELT, binance: fetchBinance, fng: fetchFNG, usgs: fetchUSGS, noaa: fetchNOAA, nbu: fetchNBU, eonet: fetchEONET }[name]();
+                await FETCHERS[name]();
                 markOk(name);
+                state[name].retries = 0;
             } catch (e) {
                 console.warn('[' + name + '] fetch failed:', e.message);
                 markFail(name);
+                // ранній повторний запит: перший збій часто через холодні проксі/429 —
+                // даємо джерелу ще спробу через 60 с, щоб не чекати повного циклу
+                if (!isRetry && state[name].retries < 3) {
+                    state[name].retries++;
+                    setTimeout(() => runSource(name, true), 60000);
+                }
             }
             render();
         }
 
         function scheduleAll() {
-            const delays = { binance: 0, gdelt: 500, fng: 1200, usgs: 1800, noaa: 2400, nbu: 3000, eonet: 3600 };
+            const delays = { binance: 0, gdelt: 500, fng: 1200, usgs: 1800, nbu: 2400, ecb: 3000, yahoo: 3600, eonet: 4200, gdacs: 4800, gecko: 5400, wiki: 6000, hn: 6600, tass: 7200, bing: 7800 };
             Object.keys(SOURCES).forEach(name => {
                 const ms = SOURCES[name].cadence * 1000;
                 setTimeout(() => runSource(name), delays[name] || 0);
                 setInterval(() => runSource(name), ms);
             });
-            // повернення на вкладку → негайне оновлення джерел, що під Staле
+            // повернення на вкладку → негайне оновлення джерел, що підсталя
             document.addEventListener('visibilitychange', () => {
                 if (!document.hidden) {
                     Object.keys(SOURCES).forEach(name => {
@@ -886,15 +1126,20 @@
         /* ================= RENDER ================= */
 
         function gdeltAge() {
+            if (D.gdelt.throttled) return ' <span class="age">· 429 THROTTLED, пауза 2хв</span>';
             return D.gdelt.ts ? ` <span class="age">· ${formatRelativeTime(Date.now() - D.gdelt.ts).slice(1)} тому</span>` : '';
+        }
+
+        function esc(s) {
+            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         }
 
         function renderPanel() {
             let html = '';
             const na = '--';
 
-            // === GDELT NEWS FLOW ===
-            html += `<div class="category">GDELT NEWS FLOW${gdeltAge()}</div>`;
+            // === 1. КОНФЛІКТ · GDELT ===
+            html += `<div class="category">Конфлікт · GDELT News Flow${gdeltAge()}</div>`;
             const g = D.gdelt;
             html += row('Збройний конфлікт (звітів/1год)', g.conflict === null ? na : (g.conflictCap ? '≥250' : g.conflict), { watch: 50, warn: 100, danger: 200 });
             html += row('Дипломатія (звітів/1год)', g.diplo === null ? na : (g.diploCap ? '≥250' : g.diplo), { watch: 60, warn: 120, danger: 250 });
@@ -902,75 +1147,116 @@
             if (g.headlines && g.headlines.length) {
                 g.headlines.forEach(h => {
                     const t = h.date ? h.date.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }) : '';
-                    const escTitle = (h.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-                    const escDom = (h.domain || '').replace(/</g, '&lt;');
-                    html += `<a class="headline" href="${h.url || '#'}" target="_blank" rel="noopener noreferrer">${t} ${escTitle}<br><span class="hl-meta">${escDom}</span></a>`;
+                    html += `<a class="headline" href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">${t} ${esc(h.title)}<br><span class="hl-meta">${esc(h.domain)}</span></a>`;
                 });
             } else {
                 html += `<div class="srcnote">заголовки з'являться після першої успішної синхронізації GDELT</div>`;
             }
 
-            // === THREAT TOPICS (GDELT, інтенсивність висвітлення) ===
-            html += `<div class="category">THREAT TOPICS · GDELT INTENSITY</div>`;
+            // === 2. THREAT TOPICS ===
+            html += `<div class="category">Threat Topics · GDELT інтенсивність</div>`;
             GDELT_TOPICS.forEach(tp => {
                 const v = D.gdelt.topics[tp.key];
-                html += row(tp.label, v === null || v === undefined ? na : fmtVal(v, 1), tp.thr);
+                html += row(tp.label, v === null || v === undefined ? na : fmtVal(v, 2), tp.thr);
             });
+            html += `<div class="srcnote">теми оновлюються ротаційно: 4 теми/цикл, повний набір ~15 хв</div>`;
 
-            // === COMPOSITE · композити з реальних фідів (формули відкриті) ===
-            html += `<div class="category">COMPOSITE · РОЗРАХОВАНІ З РЕАЛЬНИХ ФІДІВ</div>`;
-            html += row('Stability Index (композит 1)', D.composite.stability === null ? na : fmtVal(D.composite.stability, 1), { danger_neg: 40, warn_neg: 55, watch_neg: 70 });
-            html += row('Impact Factor (композит 2)', D.composite.impact === null ? na : fmtVal(D.composite.impact, 1), { watch: 2, warn: 4, danger: 6 });
-            html += row('Supply Variance (σ серії)', D.composite.supplyVar === null ? na : fmtVal(D.composite.supplyVar, 2), { watch: 3, warn: 6, danger: 10 });
-            html += `<div class="srcnote">S = 100 − [30%·конфлікт/250 + 25%·|тон|/8 + 25%·(100−FNG)/100 + 10%·Kp/9 + 10%·землетруси/300]</div>`;
-
-            // === CRYPTO MARKET ===
-            html += `<div class="category">CRYPTO MARKET</div>`;
-            const c = D.crypto;
-            const chThr = { watch: 5, warn: 10, danger: 20 };
-            html += row('BTC', c.btc === null ? na : '$' + c.btc.toLocaleString('en-US', { maximumFractionDigits: 0 }), null);
-            html += row('BTC 24h', c.btcCh === null ? na : fmtVal(c.btcCh, 2, '%'), chThr);
-            html += row('ETH 24h', c.ethCh === null ? na : fmtVal(c.ethCh, 2, '%'), chThr);
-            html += row('GOLD (PAXG) 24h', c.goldCh === null ? na : fmtVal(c.goldCh, 2, '%'), chThr);
-            html += row('BTC волатильність 24h', c.btcVol === null ? na : fmtVal(c.btcVol, 2, '%'), { watch: 3, warn: 6, danger: 10 });
-            html += row('Fear &amp; Greed', D.fng.value === null ? na : `${D.fng.value} · ${D.fng.label}`, { danger_neg: 20, warn_neg: 30, watch_neg: 45 });
-
-            // === FX / MONETARY ===
-            html += `<div class="category">FX · MONETARY</div>`;
-            html += row('USD/UAH (НБУ, офіц.)', D.fx.usdUah === null ? na : fmtVal(D.fx.usdUah, 4) + (D.fx.nbuDate ? ` <span class="age">${D.fx.nbuDate}</span>` : ''), null);
-            html += row('EUR/UAH (НБУ, офіц.)', D.fx.eurUah === null ? na : fmtVal(D.fx.eurUah, 4), null);
-            html += row('EUR/USD', D.fx.eurUsd === null ? na : fmtVal(D.fx.eurUsd, 4), null);
-
-            // === SEISMIC ===
-            html += `<div class="category">SEISMIC ACTIVITY · USGS</div>`;
-            html += row('Землетруси M2.5+ / 24год', D.seismic.count === null ? na : D.seismic.count, { watch: 100, warn: 150, danger: 200 });
-            html += row('Максимум за 24год', D.seismic.maxMag === null ? na : 'M' + fmtVal(D.seismic.maxMag, 1) + (D.seismic.maxPlace ? ` <span class="age">${String(D.seismic.maxPlace).slice(0, 26)}</span>` : ''), { watch: 5, warn: 5.5, danger: 6 });
-
-            // === SPACE WEATHER ===
-            html += `<div class="category">SPACE WEATHER · NOAA</div>`;
-            html += row('Kp-індекс (геомагн.)', D.space.kp === null ? na : fmtVal(D.space.kp, 1), { watch: 4, warn: 5, danger: 6 });
-            html += row('Сонячний X-ray потік', D.space.flux === null ? na : `${D.space.xclass}-class <span class="age">${Number(D.space.flux).toExponential(1)} W/m²</span>`, null);
-
-            // === NATURAL EVENTS ===
-            html += `<div class="category">NATURAL EVENTS · NASA</div>`;
-            html += row('Активні події світу', D.eonet.count === null ? na : D.eonet.count, { watch: 25, warn: 40, danger: 60 });
-            if (D.eonet.latest && D.eonet.latest.length) {
-                D.eonet.latest.forEach(e => {
-                    const esc = (e.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                    html += `<div class="srcnote">· ${esc}</div>`;
+            // === 3. ІНФОПРОСТІР ===
+            html += `<div class="category">Інфопростір · увага світу</div>`;
+            html += row('uk.wikipedia · війна, переглядів/добу', D.info.wikiUa === null ? na : D.info.wikiUa + fmtDelta(D.info.wikiUaDelta), null);
+            html += row('en.wikipedia · invasion, переглядів/добу', D.info.wikiEn === null ? na : D.info.wikiEn + fmtDelta(D.info.wikiEnDelta), null);
+            html += row('Hacker News · згадок Ukraine/24год', D.info.hn === null ? na : D.info.hn, null);
+            if (D.info.hnTop) html += `<div class="srcnote">топ: ${esc(D.info.hnTop)}</div>`;
+            html += row('Bing News · свіжих новин/6год', D.info.bing6 === null ? na : D.info.bing6, null);
+            if (D.info.bingLatest && D.info.bingLatest.length && (!g.headlines || !g.headlines.length)) {
+                D.info.bingLatest.forEach(h => {
+                    const t = h.date ? h.date.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }) : '';
+                    html += `<a class="headline" href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">${t} ${esc(h.title)}</a>`;
                 });
             }
 
-            // === MEASURED ===
-            html += `<div class="category">MEASURED · ВИМІРЯНО У ВАШОМУ БРАУЗЕРІ</div>`;
-            html += row('Transmission Lag (до Binance)', c.lag === null ? na : fmtVal(c.lag, 0, ' ms'), { watch: 500, warn: 1000, danger: 2000 });
+            // === 4. ПРОПАГАНДА ===
+            html += `<div class="category">Пропаганда · держЗМІ РФ</div>`;
+            html += row('TASS у GDELT · статей/1год', D.prop.tass1h === null ? na : D.prop.tass1h, { watch: 4, warn: 6, danger: 9 });
+            html += row('TASS у GDELT · статей/24год', D.prop.tass24h === null ? na : D.prop.tass24h, { watch: 30, warn: 45, danger: 60 });
+            html += `<div class="srcnote">вихід англомовної пропаганди TASS через GDELT (domain:tass.com); пороги евристичні</div>`;
 
-            // === REMOVED · чесно видалені слоти ===
-            html += `<div class="category">ВИДАЛЕНІ СЛОТИ · ДЖЕРЕЛА НЕМАЄ</div>`;
-            REMOVED.forEach(r => {
-                const esc = r[0].replace(/&/g, '&amp;').replace(/</g, '&lt;');
-                html += `<div class="srcnote">· ${esc} — ${r[1]}</div>`;
-            });
+            // === 5. КРИПТОРИНКИ ===
+            html += `<div class="category">Крипторинки · Binance/CoinGecko</div>`;
+            const c = D.crypto;
+            const chThr = { watch: 5, warn: 10, danger: 20 };
+            html += row('BTC', c.btc === null ? na : fmtUsd(c.btc), null);
+            html += row('BTC 24h', c.btcCh === null ? na : fmtVal(c.btcCh, 2, '%'), chThr);
+            html += row('ETH 24h', c.ethCh === null ? na : fmtVal(c.ethCh, 2, '%'), chThr);
+            html += row('SOL 24h', c.solCh === null ? na : fmtVal(c.solCh, 2, '%'), chThr);
+            html += row('XRP 24h', c.xrpCh === null ? na : fmtVal(c.xrpCh, 2, '%'), chThr);
+            html += row('BNB 24h', c.bnbCh === null ? na : fmtVal(c.bnbCh, 2, '%'), chThr);
+            html += row('GOLD (PAXG) 24h', c.goldCh === null ? na : fmtVal(c.goldCh, 2, '%'), chThr);
+            html += row('BTC волатильність 24h', c.btcVol === null ? na : fmtVal(c.btcVol, 2, '%'), { watch: 3, warn: 6, danger: 10 });
+            html += row('Fear &amp; Greed', D.fng.value === null ? na : `${D.fng.value} · ${D.fng.label}`, { danger_neg: 20, warn_neg: 30, watch_neg: 45 });
+            html += row('Fear &amp; Greed вчора', D.fng.prev === null ? na : `${D.fng.prev} · ${D.fng.prevLabel}`, null);
+            html += row('Капіталізація крипто', D.gecko.mcap === null ? na : fmtVal(D.gecko.mcap / 1e12, 2, ' трлн $'), null);
+            html += row('Капіталізація Δ24год', D.gecko.mcapCh === null ? na : fmtVal(D.gecko.mcapCh, 2, '%'), chThr);
+            html += row('BTC домінування', D.gecko.btcDom === null ? na : fmtVal(D.gecko.btcDom, 2, '%'), null);
+            html += row('ETH домінування', D.gecko.ethDom === null ? na : fmtVal(D.gecko.ethDom, 2, '%'), null);
+
+            // === 6. ГЕОЕКОНОМІКА · ВАЛЮТИ ===
+            html += `<div class="category">Геоекономіка · валюти</div>`;
+            html += row('USD/UAH (НБУ, офіц.)', D.fx.usdUah === null ? na : fmtVal(D.fx.usdUah, 4) + (D.fx.nbuDate ? ` <span class="age">${D.fx.nbuDate}</span>` : ''), null);
+            html += row('EUR/UAH (НБУ)', D.fx.eurUah === null ? na : fmtVal(D.fx.eurUah, 4), null);
+            html += row('PLN/UAH (НБУ)', D.fx.plnUah === null ? na : fmtVal(D.fx.plnUah, 4), null);
+            html += row('GBP/UAH (НБУ)', D.fx.gbpUah === null ? na : fmtVal(D.fx.gbpUah, 4), null);
+            html += row('Золото UAH/унцію (НБУ)', D.fx.xauUah === null ? na : fmtVal(D.fx.xauUah, 2), null);
+            html += row('Срібло UAH/унцію (НБУ)', D.fx.xagUah === null ? na : fmtVal(D.fx.xagUah, 2), null);
+            html += row('EUR/USD (ЄЦБ, офіц.)', D.fx.eurUsdEcb === null ? na : fmtVal(D.fx.eurUsdEcb, 4) + (D.fx.ecbDate ? ` <span class="age">${D.fx.ecbDate}</span>` : ''), null);
+            html += row('GBP/USD (ЄЦБ)', D.fx.gbpUsd === null ? na : fmtVal(D.fx.gbpUsd, 4), null);
+            html += row('USD/CHF (ЄЦБ)', D.fx.usdChf === null ? na : fmtVal(D.fx.usdChf, 4), null);
+            html += row('USD/CNY (ЄЦБ)', D.fx.usdCny === null ? na : fmtVal(D.fx.usdCny, 4), null);
+            html += row('USD/PLN (ЄЦБ)', D.fx.usdPln === null ? na : fmtVal(D.fx.usdPln, 4), null);
+            html += row('USD/TRY (ЄЦБ)', D.fx.usdTry === null ? na : fmtVal(D.fx.usdTry, 4), null);
+            html += row('USD/JPY (ЄЦБ)', D.fx.usdJpy === null ? na : fmtVal(D.fx.usdJpy, 4), null);
+
+            // === 7. СИРОВИНА ===
+            html += `<div class="category">Сировина · енергетика · Yahoo</div>`;
+            const m = D.comm;
+            html += row('Brent нафта, $', m.brent === null ? na : fmtVal(m.brent, 2), null);
+            html += row('WTI нафта, $', m.wti === null ? na : fmtVal(m.wti, 2), null);
+            html += row('Спред Brent−WTI, $', m.spread === null ? na : fmtVal(m.spread, 2), { watch: 4, warn: 6, danger: 9 });
+            html += row('Henry Hub газ, $', m.gas === null ? na : fmtVal(m.gas, 2), null);
+            html += row('Пшениця, $/бушель', m.wheat === null ? na : fmtVal(m.wheat, 2), null);
+            html += `<div class="srcnote">котирування йдуть через CORS-проксі; якщо проксі лежать — "--"</div>`;
+
+            // === 8. ФІНАНСОВІ РИНКИ ===
+            html += `<div class="category">Фінансові ринки · Yahoo</div>`;
+            html += row('S&P 500', m.spx === null ? na : fmtVal(m.spx, 2), null);
+            html += row('VIX (страх volatility)', m.vix === null ? na : fmtVal(m.vix, 2), { watch: 20, warn: 27, danger: 35 });
+            html += row('10Y дохідність, %', m.y10 === null ? na : fmtVal(m.y10, 2), null);
+
+            // === 9. БЕЗПЕКА · КАТАСТРОФИ ===
+            html += `<div class="category">Безпека · катастрофи · ризики</div>`;
+            html += row('Землетруси M2.5+ / 24год', D.seismic.count === null ? na : D.seismic.count, { watch: 100, warn: 150, danger: 200 });
+            html += row('Землетруси M4.5+ / 24год', D.seismic.count45 === null ? na : D.seismic.count45, { watch: 12, warn: 18, danger: 25 });
+            html += row('Максимум за 24год', D.seismic.maxMag === null ? na : 'M' + fmtVal(D.seismic.maxMag, 1) + (D.seismic.maxPlace ? ` <span class="age">${esc(String(D.seismic.maxPlace)).slice(0, 26)}</span>` : ''), { watch: 5, warn: 5.5, danger: 6 });
+            html += row('GDACS · активні події', D.dis.gdacs === null ? na : D.dis.gdacs, { watch: 60, warn: 80, danger: 100 });
+            html += row('GDACS · червоні алерти', D.dis.red === null ? na : D.dis.red, { watch: 3, warn: 6, danger: 10 });
+            html += row('GDACS · оранжеві алерти', D.dis.orange === null ? na : D.dis.orange, { watch: 20, warn: 35, danger: 50 });
+            html += row('NASA EONET · активні події', D.dis.eonet === null ? na : D.dis.eonet, { watch: 25, warn: 40, danger: 60 });
+            if (D.dis.eonetLatest && D.dis.eonetLatest.length) {
+                D.dis.eonetLatest.forEach(e => {
+                    html += `<div class="srcnote">· ${esc(e.title)} ${e.cat ? '· ' + esc(e.cat) : ''}</div>`;
+                });
+            }
+
+            // === 10. КОМПОЗИТИ ===
+            html += `<div class="category">Композити · розраховані з реальних фідів</div>`;
+            html += row('Stability Index (композит 1)', D.composite.stability === null ? na : fmtVal(D.composite.stability, 1), { danger_neg: 40, warn_neg: 55, watch_neg: 70 });
+            html += row('Impact Factor (композит 2)', D.composite.impact === null ? na : fmtVal(D.composite.impact, 1), { watch: 2, warn: 4, danger: 6 });
+            html += row('Supply Variance (σ серії)', D.composite.supplyVar === null ? na : fmtVal(D.composite.supplyVar, 2), { watch: 3, warn: 6, danger: 10 });
+            html += `<div class="srcnote">S = 100 − [40%·конфлікт/250 + 25%·|тон|/8 + 20%·(100−FNG)/100 + 15%·сейсміка/300]</div>`;
+
+            // === 11. MEASURED ===
+            html += `<div class="category">Measured · виміряно у вашому браузері</div>`;
+            html += row('Transmission Lag (до Binance)', c.lag === null ? na : fmtVal(c.lag, 0, ' ms'), { watch: 500, warn: 1000, danger: 2000 });
 
             dataDiv.innerHTML = html;
         }
@@ -990,7 +1276,7 @@
                 html += `<div class="src-row"><span class="dot ${dotCls}"></span><span class="src-name">${SOURCES[name].name}</span><span class="src-time">${cad} · ${time}</span></div>`;
             });
             const live = Object.values(state).filter(s => s.status === 'live').length;
-            html += `<div class="src-row" style="margin-top:5px;border-top:1px solid #003355;padding-top:4px"><span class="src-name">LIVE: ${live}/7 · STALE: ${Object.values(state).filter(s => s.status === 'stale').length} · OFF: ${Object.values(state).filter(s => s.status === 'off').length}</span></div>`;
+            html += `<div class="src-row" style="margin-top:5px;border-top:1px solid #003355;padding-top:4px"><span class="src-name">LIVE: ${live}/14 · STALE: ${Object.values(state).filter(s => s.status === 'stale').length} · OFF: ${Object.values(state).filter(s => s.status === 'off').length}</span></div>`;
             sourcesDiv.innerHTML = html;
         }
 
@@ -1004,14 +1290,14 @@
             if (live === 0 && waiting > 0) {
                 statusDiv.innerHTML = 'сканування геополітичної сфери...';
             } else {
-                statusDiv.innerHTML = `LIVE SYNC: ${new Date(lastGlobalSync || Date.now()).toLocaleTimeString('uk-UA')} • ${live}/7 ДЖЕРЕЛ АКТИВНІ • тільки реальні дані`;
+                statusDiv.innerHTML = `LIVE SYNC: ${new Date(lastGlobalSync || Date.now()).toLocaleTimeString('uk-UA')} • ${live}/14 ДЖЕРЕЛ АКТИВНІ • тільки реальні дані`;
             }
         }
 
         function buildHeatmapValues() {
             heatmapValues = [];
             const push = (v, thr) => heatmapValues.push({ color: getColor(v, thr) });
-            const g = D.gdelt, c = D.crypto;
+            const g = D.gdelt, c = D.crypto, m = D.comm;
             push(g.conflict, { watch: 50, warn: 100, danger: 200 });
             push(g.diplo, { watch: 60, warn: 120, danger: 250 });
             push(g.tone, { danger_neg: -6, warn_neg: -4, watch_neg: -2 });
@@ -1019,20 +1305,31 @@
             push(D.composite.stability, { danger_neg: 40, warn_neg: 55, watch_neg: 70 });
             push(D.composite.impact, { watch: 2, warn: 4, danger: 6 });
             push(D.composite.supplyVar, { watch: 3, warn: 6, danger: 10 });
-            push(c.btcCh, { watch: 5, warn: 10, danger: 20 });
-            push(c.ethCh, { watch: 5, warn: 10, danger: 20 });
-            push(c.goldCh, { watch: 5, warn: 10, danger: 20 });
+            push(c.btcCh, chThrColor());
+            push(c.ethCh, chThrColor());
+            push(c.solCh, chThrColor());
+            push(c.goldCh, chThrColor());
             push(c.btcVol, { watch: 3, warn: 6, danger: 10 });
+            push(D.gecko.mcapCh, chThrColor());
+            push(D.gecko.btcDom, { watch: 45, warn: 55, danger: 65 });
             push(D.fng.value, { danger_neg: 20, warn_neg: 30, watch_neg: 45 });
+            push(m.vix, { watch: 20, warn: 27, danger: 35 });
+            push(m.spread, { watch: 4, warn: 6, danger: 9 });
+            push(m.brent, { watch: 90, warn: 110, danger: 130 });
             push(D.fx.usdUah, null);
-            push(D.fx.eurUah, null);
-            push(D.fx.eurUsd, null);
+            push(D.fx.usdTry, { watch: 38, warn: 42, danger: 48 });
             push(D.seismic.count, { watch: 100, warn: 150, danger: 200 });
+            push(D.seismic.count45, { watch: 12, warn: 18, danger: 25 });
             push(D.seismic.maxMag, { watch: 5, warn: 5.5, danger: 6 });
-            push(D.space.kp, { watch: 4, warn: 5, danger: 6 });
-            push(D.eonet.count, { watch: 25, warn: 40, danger: 60 });
+            push(D.dis.gdacs, { watch: 60, warn: 80, danger: 100 });
+            push(D.dis.red, { watch: 3, warn: 6, danger: 10 });
+            push(D.dis.eonet, { watch: 25, warn: 40, danger: 60 });
+            push(D.prop.tass24h, { watch: 30, warn: 45, danger: 60 });
+            push(D.info.hn, null);
+            push(D.info.wikiUa, null);
             push(c.lag, { watch: 500, warn: 1000, danger: 2000 });
         }
+        function chThrColor() { return { watch: 5, warn: 10, danger: 20 }; }
 
         /* ================= CANVAS: RADAR + SPARKLINES (real data) ================= */
 
@@ -1070,10 +1367,10 @@
             { get: () => D.gdelt.diplo, l: 'DIPLO', max: 250, thr: { watch: 60, warn: 120, danger: 250 } },
             { get: () => D.gdelt.tone === null ? null : Math.min(Math.abs(Math.min(D.gdelt.tone, 0)) / 8, 1) * 100, l: 'TENSION', max: 100, thr: { watch: 25, warn: 50, danger: 75 } },
             { get: () => D.fng.value, l: 'FEAR', max: 100, thr: { danger_neg: 20, warn_neg: 30, watch_neg: 45 } },
-            { get: () => D.space.kp, l: 'KP-INDEX', max: 9, thr: { watch: 4, warn: 5, danger: 6 } },
             { get: () => D.seismic.count, l: 'QUAKES', max: 300, thr: { watch: 100, warn: 150, danger: 200 } },
             { get: () => D.crypto.btcCh === null ? null : Math.abs(D.crypto.btcCh), l: 'BTC-VOL', max: 20, thr: { watch: 5, warn: 10, danger: 20 } },
-            { get: () => D.crypto.goldCh === null ? null : Math.abs(D.crypto.goldCh), l: 'GOLD-VOL', max: 10, thr: { watch: 3, warn: 5, danger: 8 } }
+            { get: () => D.crypto.goldCh === null ? null : Math.abs(D.crypto.goldCh), l: 'GOLD-VOL', max: 10, thr: { watch: 3, warn: 5, danger: 8 } },
+            { get: () => D.comm.vix, l: 'VIX', max: 40, thr: { watch: 20, warn: 27, danger: 35 } }
         ];
 
         function drawSystemTopology() {
@@ -1087,7 +1384,6 @@
             const numTicks = 60;
             const outerR = baseR * 1.4;
 
-            // Outer rotating dial
             ctx.save();
             ctx.rotate(t * 0.05);
             ctx.beginPath();
@@ -1108,7 +1404,6 @@
             }
             ctx.restore();
 
-            // Counter-rotating dashed ring
             ctx.save();
             ctx.rotate(-t * 0.03);
             ctx.beginPath();
@@ -1121,7 +1416,6 @@
 
             const step = (Math.PI * 2) / radarKeys.length;
 
-            // Rotating labels with REAL values
             ctx.save();
             ctx.rotate(t * 0.1);
             radarKeys.forEach((d, i) => {
@@ -1147,7 +1441,6 @@
             });
             ctx.restore();
 
-            // Radar polygon (real values only)
             ctx.beginPath();
             radarKeys.forEach((d, i) => {
                 const angle = i * step + (t * 0.1);
@@ -1166,7 +1459,6 @@
             ctx.lineWidth = 1.5;
             ctx.stroke();
 
-            // Alert brackets on real values beyond thresholds
             radarKeys.forEach((d, i) => {
                 const angle = i * step + (t * 0.1);
                 const raw = d.get();
@@ -1199,7 +1491,6 @@
                 }
             });
 
-            // Gyro
             ctx.save();
             ctx.rotate(t * 0.5);
             ctx.fillStyle = 'rgba(0, 50, 100, 0.5)';
@@ -1212,12 +1503,13 @@
             ctx.restore();
 
             // Тікер навколо радара: тільки реальні значення
-            const c = D.crypto;
-            const tickerText = `BTC ${c.btcCh === null ? '--' : (c.btcCh >= 0 ? '+' : '') + c.btcCh.toFixed(2) + '%'}  ` +
-                `ETH ${c.ethCh === null ? '--' : (c.ethCh >= 0 ? '+' : '') + c.ethCh.toFixed(2) + '%'}  ` +
-                `GOLD ${c.goldCh === null ? '--' : (c.goldCh >= 0 ? '+' : '') + c.goldCh.toFixed(2) + '%'}  ` +
-                `EUR/USD ${D.fx.eurUsd === null ? '--' : D.fx.eurUsd.toFixed(4)}  ` +
+            const c = D.crypto, m = D.comm;
+            const p = x => x === null || x === undefined ? '--' : (x >= 0 ? '+' : '') + x.toFixed(2) + '%';
+            const tickerText = `BTC ${p(c.btcCh)}  ETH ${p(c.ethCh)}  GOLD ${p(c.goldCh)}  ` +
                 `USD/UAH ${D.fx.usdUah === null ? '--' : D.fx.usdUah.toFixed(2)}  ` +
+                `EUR/USD ${D.fx.eurUsdEcb === null ? '--' : D.fx.eurUsdEcb.toFixed(4)}  ` +
+                `BRENT ${m.brent === null ? '--' : m.brent.toFixed(2)}  ` +
+                `VIX ${m.vix === null ? '--' : m.vix.toFixed(2)}  ` +
                 `FNG ${D.fng.value === null ? '--' : D.fng.value}`;
             ctx.save();
             ctx.rotate(-t * 0.2);
@@ -1265,7 +1557,7 @@
                 drawGraphHelper('FEAR&GREED', histories.fng, x1, 320, w, h, '#ffd700', 100, '');
 
                 drawGraphHelper('DIPLOMACY/1H', histories.diplo, x2, 80, w, h, '#0ff', 250, '');
-                drawGraphHelper('KP-INDEX', histories.kp, x2, 160, w, h, '#0f0', 9, '');
+                drawGraphHelper('TASS 24H', histories.prop, x2, 160, w, h, '#f66', 60, '');
                 drawGraphHelper('QUAKES 24H', histories.quakes, x2, 240, w, h, '#ff8c00', 300, '');
                 drawGraphHelper('GOLD 24H %', histories.gold, x2, 320, w, h, '#ffd700', 10, '%');
             }
@@ -1328,18 +1620,19 @@
                     ctx.shadowBlur = 10;
                     const px = phrase.x * canvas.width;
                     const py = phrase.y * canvas.height;
-                    const drift = Math.sin(t * 0.3 + phrase.phase) * 15;
-                    ctx.fillText(phrase.text, px + drift, py);
+                    ctx.fillText(phrase.text, px, py);
                     ctx.restore();
                 }
             });
 
             requestAnimationFrame(loop);
         }
-        loop();
+
+        /* ================= INIT ================= */
 
         scheduleAll();
         render();
+        loop();
     </script>
 </body>
 
