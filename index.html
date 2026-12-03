@@ -1,403 +1,1346 @@
-padding: 0; box-sizing: border-box; }
-html, body {
-  width: 100%;
-  height: 100%;
-  background: #000;
-  color: #9fe7ff;
-  font-family: "Courier New", monospace;
-  overflow: hidden;
-}
-canvas {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-}
+<!DOCTYPE html>
+<html lang="uk">
 
-/* ===== FLOATING FORMULAS ===== */
-.formula-layer {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-}
-.formula {
-  position: absolute;
-  color: rgba(159,231,255,0.85);
-  font-size: 14px;
-  white-space: nowrap;
-  opacity: 0;
-  animation: floatFormula linear forwards;
-  text-shadow: 0 0 12px rgba(77,210,255,0.6);
-}
+<head>
+    <meta charset="UTF-8">
+    <title>GEOPOLITICAL RADAR · LIVE DATA · REAL FEEDS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            height: 100%;
+            font-family: 'Courier New', monospace;
+            color: #0af;
+            overflow: hidden;
+        }
 
-@keyframes floatFormula {
-  0%   { opacity: 0; transform: translateY(20px); }
-  10%  { opacity: 1; }
-  90%  { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-120px); }
-}
+        canvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
 
-/* ===== UI ===== */
-.wrapper {
-  position: relative;
-  z-index: 2;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 18px;
-  text-align: center;
-  padding: 20px;
-}
-.player {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-button {
-  width: 78px;
-  height: 78px;
-  border-radius: 50%;
-  border: 1px solid #4dd2ff;
-  background: transparent;
-  color: #4dd2ff;
-  font-size: 26px;
-  cursor: pointer;
-  transition: .3s;
-}
-button:hover {
-  background: rgba(77,210,255,.15);
-  box-shadow: 0 0 22px rgba(77,210,255,.6);
-}
-.volume {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-.volume label {
-  font-size: 10px;
-  opacity: 0.6;
-}
-input[type="range"] {
-  -webkit-appearance: none;
-  width: 120px;
-  height: 2px;
-  background: #4dd2ff;
-  outline: none;
-  opacity: 0.7;
-}
-input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #4dd2ff;
-  cursor: pointer;
-}
-.text-block {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 4px;
-}
-.main-text { font-size: 16px; letter-spacing: 1.2px; }
-.sub-text { font-size: 13px; letter-spacing: 2px; opacity: 0.9; }
-.footer-text { font-size: 10px; letter-spacing: 1px; opacity: 0.45; }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
 
-/* ===== LINKS ===== */
-.links {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
-  align-items: center;
-}
-.row {
-  display: flex;
-  gap: 24px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.link a {
-  color: #4dd2ff;
-  text-decoration: none;
-  border-bottom: 1px dotted #4dd2ff;
-  transition: 0.3s;
-  font-size: 14px;
-}
-.link a:hover {
-  opacity: 0.8;
-  border-bottom: 1px solid #4dd2ff;
-}
+        .interactive {
+            pointer-events: auto;
+        }
 
-/* ===== MAGNETIC STORM ===== */
-@keyframes magnetPulse {
-  0% { box-shadow: 0 0 0 rgba(77,210,255,0.0); }
-  50% { box-shadow: 0 0 18px rgba(77,210,255,0.9); }
-  100% { box-shadow: 0 0 0 rgba(77,210,255,0.0); }
-}
-.magnet-storm {
-  animation: magnetPulse 1.4s infinite;
-  border-bottom: 1px solid #4dd2ff !important;
-}
+        #hud {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            font-size: 13px;
+            opacity: 0.85;
+            letter-spacing: 1px;
+            text-shadow: 0 0 5px rgba(0, 170, 255, 0.5);
+            font-weight: bold;
+        }
 
-@media (max-width: 600px) {
-  button { width: 68px; height: 68px; font-size: 24px; }
-  .main-text { font-size: 14px; }
-  .sub-text { font-size: 12px; }
-  .row { gap: 12px; }
-}
-</style>
+        #hud-sub {
+            position: absolute;
+            top: 32px;
+            left: 16px;
+            font-size: 11px;
+            opacity: 0.6;
+            color: #6cf;
+        }
+
+        #status {
+            position: absolute;
+            top: 50px;
+            left: 16px;
+            font-size: 11px;
+            color: #0f0;
+            opacity: 0.7;
+        }
+
+        #data-main {
+            position: absolute;
+            top: 80px;
+            left: 16px;
+            bottom: 20px;
+            width: 420px;
+            font-size: 11px;
+            line-height: 1.15;
+            letter-spacing: -0.2px;
+            overflow-y: auto;
+            color: #0f0;
+            display: block;
+            padding-right: 15px;
+            scrollbar-width: thin;
+            scrollbar-color: #004466 #001122;
+        }
+
+        #sources {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 225px;
+            font-size: 10px;
+            line-height: 1.25;
+            color: #6cf;
+            background: rgba(0, 8, 20, 0.72);
+            border: 1px solid #003355;
+            padding: 8px 9px;
+        }
+
+        #sources .src-title {
+            color: #0af;
+            font-weight: bold;
+            font-size: 10px;
+            letter-spacing: 1px;
+            border-bottom: 1px solid #004466;
+            padding-bottom: 3px;
+            margin-bottom: 5px;
+        }
+
+        .src-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 3px;
+            white-space: nowrap;
+        }
+
+        .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex: 0 0 7px;
+        }
+
+        .dot-live {
+            background: #0f0;
+            box-shadow: 0 0 4px #0f0;
+        }
+
+        .dot-stale {
+            background: #ffd700;
+            box-shadow: 0 0 4px #ffd700;
+        }
+
+        .dot-off {
+            background: #f00;
+            box-shadow: 0 0 4px #f00;
+        }
+
+        .dot-wait {
+            background: #456;
+        }
+
+        .src-name {
+            color: #8df;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .src-time {
+            color: #456;
+            font-size: 9px;
+        }
+
+        #heatmap {
+            position: absolute;
+            top: 80px;
+            right: 650px;
+            display: grid;
+            grid-template-columns: repeat(8, 14px);
+            gap: 2px;
+            opacity: 0.9;
+            pointer-events: none;
+        }
+
+        .heatcell {
+            width: 14px;
+            height: 14px;
+            background: #0f0;
+            border: 1px solid #333;
+            transition: background 0.3s;
+        }
+
+        #clock {
+            position: absolute;
+            bottom: 16px;
+            right: 16px;
+            font-size: 11px;
+            opacity: 0.5;
+            color: #6cf;
+            text-align: right;
+            line-height: 1.3;
+        }
+
+        .category {
+            margin: 12px 0 6px 0;
+            font-size: 12px;
+            color: #0af;
+            font-weight: bold;
+            border-bottom: 2px solid #004466;
+            padding-bottom: 2px;
+            text-transform: uppercase;
+        }
+
+        .category:first-child {
+            margin-top: 0;
+        }
+
+        .row {
+            white-space: pre;
+            opacity: 0.92;
+            margin-bottom: 2px;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .label {
+            color: #6cf;
+        }
+
+        .val {
+            font-weight: bold;
+            text-align: right;
+        }
+
+        .val-safe {
+            color: #0f0;
+        }
+
+        .val-watch {
+            color: #ffd700;
+        }
+
+        .val-warn {
+            color: #ff8c00;
+        }
+
+        .val-danger {
+            color: #f00;
+        }
+
+        .val-na {
+            color: #456;
+            font-weight: normal;
+        }
+
+        .age {
+            color: #567;
+            font-size: 9px;
+        }
+
+        .headline {
+            display: block;
+            margin: 3px 0 3px 8px;
+            color: #8df;
+            text-decoration: none;
+            font-size: 10px;
+            line-height: 1.25;
+            border-left: 1px solid #004466;
+            padding-left: 6px;
+        }
+
+        .headline:hover {
+            color: #fff;
+            border-left-color: #0af;
+        }
+
+        .headline .hl-meta {
+            color: #456;
+            font-size: 9px;
+        }
+
+        .srcnote {
+            margin: 6px 0 2px 8px;
+            color: #456;
+            font-size: 9px;
+            line-height: 1.3;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #001122;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #004466;
+        }
+
+        /* Mobile Responsiveness */
+        @media screen and (max-width: 1200px) {
+            #heatmap {
+                right: 20px;
+                top: auto;
+                bottom: 120px;
+                grid-template-columns: repeat(6, 12px);
+            }
+
+            .heatcell {
+                width: 12px;
+                height: 12px;
+            }
+
+            #sources {
+                top: auto;
+                bottom: 16px;
+                right: 16px;
+                width: 240px;
+            }
+        }
+
+        @media screen and (max-width: 768px) {
+            #hud {
+                font-size: 11px;
+                top: 10px;
+                left: 10px;
+            }
+
+            #hud-sub {
+                font-size: 9px;
+                top: 24px;
+                left: 10px;
+            }
+
+            #status {
+                font-size: 9px;
+                top: 40px;
+                left: 10px;
+            }
+
+            #data-main {
+                top: 60px;
+                left: 10px;
+                width: calc(100% - 30px);
+                max-width: 380px;
+                font-size: 10px;
+                bottom: 300px;
+            }
+
+            #sources {
+                position: fixed;
+                bottom: 10px;
+                left: 10px;
+                right: 10px;
+                width: calc(100% - 20px);
+                max-width: none;
+                font-size: 9px;
+            }
+
+            .src-row {
+                display: inline-flex;
+                width: 48%;
+                margin-bottom: 2px;
+            }
+
+            #heatmap {
+                position: fixed;
+                bottom: 150px;
+                left: 50%;
+                transform: translateX(-50%);
+                right: auto;
+                grid-template-columns: repeat(8, 10px);
+            }
+
+            .heatcell {
+                width: 10px;
+                height: 10px;
+            }
+
+            #clock {
+                display: none;
+            }
+
+            .category {
+                font-size: 11px;
+                margin: 10px 0 4px 0;
+            }
+
+            .row {
+                font-size: 9px;
+            }
+        }
+
+        @media screen and (max-width: 480px) {
+            #hud {
+                font-size: 10px;
+            }
+
+            #hud-sub {
+                font-size: 8px;
+            }
+
+            #data-main {
+                width: calc(100% - 20px);
+                max-width: 100%;
+                font-size: 9px;
+            }
+
+            #heatmap {
+                grid-template-columns: repeat(6, 9px);
+                bottom: 140px;
+            }
+
+            .heatcell {
+                width: 9px;
+                height: 9px;
+            }
+
+            .category {
+                font-size: 10px;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
-<canvas id="stars"></canvas>
-<div class="formula-layer" id="formulaLayer"></div>
+    <canvas id="c"></canvas>
 
-<div class="wrapper">
+    <div id="ui-layer">
+        <div id="hud">GEOPOLITICAL RADAR · LIVE</div>
+        <div id="hud-sub">тільки реальні дані · 34 слоти → реальні або видалені · без симуляції</div>
+        <div id="status">ініціалізація...</div>
 
-  <div class="player">
-    <div class="controls">
-      <img src="1.png" alt="" style="width: 38px; height: auto; filter: invert(1) opacity(0.7); object-fit: contain;">
-      <button id="play">▶</button>
-      <div class="volume">
-        <label>volume</label>
-        <input type="range" id="volume" min="0" max="1" step="0.01" value="0.7">
-      </div>
+        <div id="heatmap"></div>
+
+        <div id="data-main" class="interactive"></div>
+        <div id="sources" class="interactive"></div>
+        <div id="clock">—</div>
     </div>
 
-    <div class="text-block">
-      <div class="main-text">radio_underground.signal:off-grid.не для всіх.</div>
-      <div class="sub-text">24'7</div>
-      <div class="footer-text">ibonarium project 2026 by lavanda audit.january:</div>
-    </div>
-  </div>
+    <script>
+        /* ============================================================
+           GEOPOLITICAL RADAR — LIVE EDITION
+           Кожне значення на екрані приходить з реального відкритого API.
+           Жодних Math.random() у даних: якщо джерело недоступне —
+           показується "--" і статус OFFLINE, а не вигадане число.
+           ============================================================ */
 
-  <div class="links">
+        const canvas = document.getElementById('c');
+        const ctx = canvas.getContext('2d');
+        const dataDiv = document.getElementById('data-main');
+        const statusDiv = document.getElementById('status');
+        const clockDiv = document.getElementById('clock');
+        const heatmapDiv = document.getElementById('heatmap');
+        const sourcesDiv = document.getElementById('sources');
 
-    <!-- 1 ряд -->
-    <div class="row">
-      <div class="link"><a href="https://lavandaaudit.github.io/sun.lab.ii/" target="_blank">sun.ibonarium</a></div>
-      <div class="link"><a href="https://lavandaaudit.github.io/planet/" target="_blank">planet.radar</a></div>
-      <div class="link"><a href="https://lavandaaudit.github.io/moon/" target="_blank">moon.ibonarium</a></div>
-    </div>
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
 
-    <!-- 2 ряд -->
-    <div class="row">
-      <div class="link"><a href="https://lavandaaudit.github.io/ibonarium.ecology.radar/" target="_blank">ecology.radar</a></div>
-      <div class="link"><a href="#" id="translatorLink">.translator</a></div>
-      <div class="link"><a href="#" id="magnetLab" onclick="openMagnetLab()">.magnet.lab</a></div>
-    </div>
+        const startTime = Date.now();
+        function formatRelativeTime(ms) {
+            const s = Math.floor(ms / 1000);
+            if (s < 60) return `+${s}s`;
+            const m = Math.floor(s / 60); const sec = s % 60;
+            if (m < 60) return `+${m}m ${sec}s`;
+            const h = Math.floor(m / 60); const min = m % 60;
+            return `+${h}h ${min}m`;
+        }
+        function updateClock() {
+            const now = new Date();
+            clockDiv.innerHTML = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}<br>${formatRelativeTime(Date.now() - startTime)}`;
+        }
+        setInterval(updateClock, 1000); updateClock();
 
-    <!-- 3 ряд -->
-    <div class="row">
-      <div class="link"><a href="#" onclick="openCriptoLabLive()">cripto.lab.live</a></div>
-      <div class="link"><a href="#" onclick="openSocialLive()">lavanda.soft</a></div>
-      <div class="link"><a href="#" onclick="openIbonariumTV()">ibonarium.tv</a></div>
-    </div>
+        /* ================= DATA MODEL ================= */
 
-    <!-- 4 ряд -->
-    <div class="row">
-      <div class="link"><a href="#" onclick="openSolarStability()">solar.stability</a></div>
-      <div class="link"><a href="#" onclick="openIModular01()">i.modular.1.3</a></div>
-      <div class="link"><a href="#" onclick="openIDrum32()">i.drum.32</a></div>
-    </div>
+        const D = {
+            gdelt: { conflict: null, conflictCap: false, diplo: null, diploCap: false, tone: null, headlines: [],
+                topics: {}, ts: null },
+            crypto: { btc: null, btcCh: null, eth: null, ethCh: null, gold: null, goldCh: null, btcVol: null, lag: null, ts: null },
+            fng: { value: null, label: null, prev: null, prevLabel: null, ts: null },
+            fx: { usdUah: null, eurUah: null, nbuDate: null, eurUsd: null, ts: null },
+            seismic: { count: null, maxMag: null, maxPlace: null, ts: null },
+            space: { kp: null, kpTime: null, flux: null, xclass: null, ts: null },
+            eonet: { count: null, latest: [], ts: null },
+            composite: { stability: null, impact: null, supplyVar: null }
+        };
 
-    <!-- 5 ряд -->
-    <div class="row">
-      <div class="link"><a href="#" onclick="openEcoSystem()">eco.system</a></div>
-      <div class="link"><a href="#" onclick="openOceanLab()">ocean.lab</a></div>
-      <div class="link"><a href="#" onclick="openHumanityLab()">humanity.lab</a></div>
-    </div>
+        // Тематичні зрізи GDELT (інтенсивність висвітлення, timelinevol, остання точка за 24 год)
+        // Пороги (watch/warn/danger) — калібруються тут в одному місці
+        const TOPIC_THR = { watch: 10, warn: 20, danger: 35 };
+        const GDELT_TOPICS = [
+            { key: 'coverage', q: '(airstrike OR shelling OR missile OR offensive OR artillery OR drone)', label: 'Насиченість репортажів', thr: { watch: 12, warn: 22, danger: 35 } },
+            { key: 'unrest', q: '(protest OR riot OR demonstration OR uprising)', label: 'Протести/безлади', thr: TOPIC_THR },
+            { key: 'cyber', q: '(cyberattack OR ransomware OR "data breach" OR hacking)', label: 'Кібератаки (згадки)', thr: TOPIC_THR },
+            { key: 'supply', q: '("supply chain" OR logistics OR shipping OR blockade)', label: 'Ланцюги постачання', thr: TOPIC_THR },
+            { key: 'bio', q: '(outbreak OR epidemic OR pandemic)', label: 'Біо-ризик (епідемії)', thr: TOPIC_THR },
+            { key: 'treaty', q: '(treaty OR "international agreement" OR accord)', label: 'Договори', thr: TOPIC_THR },
+            { key: 'sanctions', q: '(sanctions OR embargo)', label: 'Санкційний тиск', thr: TOPIC_THR },
+            { key: 'embassy', q: '(embassy OR consulate OR ambassador)', label: 'Активність посольств', thr: TOPIC_THR },
+            { key: 'alliance', q: '(NATO OR alliance OR "mutual defense" OR pact)', label: 'Альянси', thr: TOPIC_THR },
+            { key: 'finstress', q: '(default OR bankruptcy OR downgrade OR "credit rating")', label: 'Фінансовий стрес', thr: TOPIC_THR }
+        ];
 
-    <!-- 6 ряд -->
-    <div class="row">
-      <div class="link"><a href="#" onclick="openIModularXIII()">i.modularXIII</a></div>
-      <div class="link"><a href="#" onclick="openAgroLab()">agro.ua.lab</a></div>
-      <div class="link"><a href="#" onclick="openPhGeoLab()">ARCHIVE.2026</a></div>
-    </div>
+        // Слоти старої фейкової версії, для яких НЕ існує вільних джерел — чесно видалені
+        const REMOVED = [
+            ['Propaganda Density', 'немає об\'єктивного відкритого API'],
+            ['System Polarization', 'немає об\'єктивного відкритого API'],
+            ['Network Integrity', 'IODA API змінено, Cloudflare Radar потребує токен'],
+            ['Firewall / Intrusion / Autonomy / Encryption', 'закриті дані, вільних фідів немає'],
+            ['Displacement Rate', 'UNHCR API нестабільний (403), дані лише річні'],
+            ['Renewable Mix / Storage Reserve', 'ENTSO-E / ElectricityMaps потребують токени']
+        ];
 
-  </div>
-</div>
+        const SOURCES = {
+            gdelt: { name: 'GDELT DOC 2.0', cadence: 300 },
+            binance: { name: 'Binance API', cadence: 30 },
+            fng: { name: 'Fear & Greed', cadence: 600 },
+            usgs: { name: 'USGS Earthquakes', cadence: 300 },
+            noaa: { name: 'NOAA SWPC', cadence: 300 },
+            nbu: { name: 'НБУ (офіційний курс)', cadence: 1800 },
+            eonet: { name: 'NASA EONET', cadence: 900 }
+        };
 
-<audio id="audio" preload="none"></audio>
+        const state = {};
+        Object.keys(SOURCES).forEach(k => state[k] = { status: 'wait', lastOk: null, fails: 0 });
 
-<script>
-// ================= AUDIO =================
-const audio = document.getElementById("audio");
-const playBtn = document.getElementById("play");
-const volume = document.getElementById("volume");
-let playing = false;
-let reconnectAttempts = 0;
-const MAX_RECONNECT = 5;
+        /* ================= HISTORY (persisted) ================= */
 
-// Встановлюємо джерело стріму
-audio.src = "https://ice1.somafm.com/dronezone-128-mp3";
+        const HISTORY_LIMIT = 50;
+        const HKEY = 'georadar_live_hist_v2';
+        let histories = { conflict: [], diplo: [], tone: [], btc: [], fng: [], kp: [], quakes: [], gold: [], supply: [] };
+        try {
+            const saved = JSON.parse(localStorage.getItem(HKEY) || 'null');
+            if (saved && saved.histories) {
+                Object.keys(histories).forEach(k => {
+                    if (Array.isArray(saved.histories[k])) histories[k] = saved.histories[k].slice(-HISTORY_LIMIT);
+                });
+            }
+        } catch (e) { /* fresh start */ }
+        function saveHistories() {
+            try { localStorage.setItem(HKEY, JSON.stringify({ histories, t: Date.now() })); } catch (e) { }
+        }
+        function pushH(key, val) {
+            if (val === null || val === undefined || isNaN(val)) return;
+            if (!histories[key]) histories[key] = [];
+            histories[key].push(val);
+            if (histories[key].length > HISTORY_LIMIT) histories[key].shift();
+        }
 
-volume.oninput = () => audio.volume = volume.value;
+        let heatmapValues = [];
 
-// Обробка помилок та автоматичне перепідключення
-audio.onerror = (e) => {
-  console.warn("Audio error:", e);
-  if (playing && reconnectAttempts < MAX_RECONNECT) {
-    reconnectAttempts++;
-    setTimeout(() => {
-      audio.load();
-      audio.play().catch(err => console.warn("Reconnect failed:", err));
-    }, 2000);
-  }
-};
+        /* ================= STARS / FORMULAS (decor) ================= */
 
-// Скидання лічильника при успішному відтворенні
-audio.onplaying = () => {
-  reconnectAttempts = 0;
-};
+        const stars = [];
+        for (let i = 0; i < 400; i++) stars.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            size: Math.random() * 1.5 + 0.5,
+            baseAlpha: Math.random() * 0.5 + 0.2,
+            twinkle: Math.random() * 0.02 + 0.005
+        });
 
-// Обробка буферизації
-audio.onwaiting = () => {
-  console.log("Buffering...");
-};
+        const formulas = ["ΔG = Σ P_i log(P_i)", "Ψ = exp(-iHt)", "FLOW = ∂Ω/∂t", "∇·E = ρ/ε₀", "GDELT_SYNC", "Kp = Σ aᵢ/4", "M = log₁₀(A)"];
+        const formulaObjs = formulas.map(f => ({
+            text: f, x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+            alpha: 0, phase: Math.random() * 6.28
+        }));
 
-playBtn.onclick = () => {
-  if (!playing) {
-    audio.volume = volume.value;
-    audio.play().then(() => {
-      playBtn.textContent = "■";
-      playing = true;
-    }).catch(err => {
-      console.warn("Play failed:", err);
-      playBtn.textContent = "▶";
-      playing = false;
-    });
-  } else {
-    audio.pause();
-    playBtn.textContent = "▶";
-    playing = false;
-  }
-};
+        /* ================= COLOR / THRESHOLD LOGIC ================= */
 
-// ================= STARS =================
-const s = document.getElementById("stars");
-const ctx = s.getContext("2d");
-let W, H, stars = [];
+        function getColorClass(value, thresholds) {
+            if (value === '--' || value === null || value === undefined) return 'val-na';
+            let v = parseFloat(value);
+            if (isNaN(v)) return 'val-na';
+            if (thresholds.danger !== undefined && v >= thresholds.danger) return 'val-danger';
+            if (thresholds.warn !== undefined && v >= thresholds.warn) return 'val-warn';
+            if (thresholds.watch !== undefined && v >= thresholds.watch) return 'val-watch';
+            if (thresholds.danger_neg !== undefined && v <= thresholds.danger_neg) return 'val-danger';
+            if (thresholds.warn_neg !== undefined && v <= thresholds.warn_neg) return 'val-warn';
+            if (thresholds.watch_neg !== undefined && v <= thresholds.watch_neg) return 'val-watch';
+            return 'val-safe';
+        }
 
-function resize() {
-  W = s.width = innerWidth;
-  H = s.height = innerHeight;
-  stars = Array.from({length: 160}, () => ({
-    x: Math.random() * W,
-    y: Math.random() * H,
-    z: Math.random() * W
-  }));
-}
-resize();
-addEventListener("resize", resize);
+        function getColor(value, thresholds) {
+            if (!thresholds) return '#0af'; // метрика без порогів — нейтральний колір
+            const cls = getColorClass(value, thresholds);
+            switch (cls) {
+                case 'val-safe': return '#0f0';
+                case 'val-watch': return '#ffd700';
+                case 'val-warn': return '#ff8c00';
+                case 'val-danger': return '#f00';
+                default: return '#223344';
+            }
+        }
 
-function draw() {
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0,0,W,H);
-  ctx.fillStyle = "#4dd2ff";
+        function fmtVal(v, dec = 1, suffix = '') {
+            if (v === null || v === undefined || isNaN(v)) return `<span class="val-na">--</span>`;
+            return Number(v).toFixed(dec) + suffix;
+        }
 
-  stars.forEach(st => {
-    st.z -= 0.2;
-    if (st.z <= 0) st.z = W;
-    const k = 128 / st.z;
-    const x = (st.x - W/2) * k + W/2;
-    const y = (st.y - H/2) * k + H/2;
-    if (x > 0 && x < W && y > 0 && y < H) {
-      const size = (1 - st.z / W) * 2;
-      ctx.fillRect(x, y, size, size);
-    }
-  });
-  requestAnimationFrame(draw);
-}
-draw();
+        function updateHeatmap() {
+            heatmapDiv.innerHTML = '';
+            heatmapValues.slice(0, 48).forEach(val => {
+                const cell = document.createElement('div');
+                cell.className = 'heatcell';
+                cell.style.background = val.color;
+                heatmapDiv.appendChild(cell);
+            });
+        }
 
-// ================= MAGNETIC STORM =================
-const magnetLink = document.getElementById("magnetLab");
-const KP_API = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json";
+        /* ================= FETCH CORE ================= */
 
-async function checkMagneticStorm() {
-  try {
-    const res = await fetch(KP_API, { cache: "no-store" });
-    const data = await res.json();
-    const last = data[data.length - 1];
-    
-    // ВИПРАВЛЕНО: використання властивості .Kp замість індексу [1]
-    const kp = parseFloat(last.Kp);
-    
-    if (kp >= 5) {
-      magnetLink.classList.add("magnet-storm");
-      magnetLink.title = `GEOMAGNETIC STORM · Kp=${kp}`;
-    } else {
-      magnetLink.classList.remove("magnet-storm");
-      magnetLink.title = `Geomagnetic calm · Kp=${kp}`;
-    }
-  } catch (err) {
-    console.warn("Magnetic data unavailable", err);
-  }
-}
-checkMagneticStorm();
-setInterval(checkMagneticStorm, 10 * 60 * 1000);
+        const PROXY = 'https://api.allorigins.win/raw?url=';
 
-// ================= LINKS =================
-function openSocialLive() { window.open("https://lavandaaudit.github.io/lavanda.soft/", "_blank"); }
-function openCriptoLabLive() { window.open("https://lavandaaudit.github.io/ibonarium.economy/", "_blank"); }
-function openIbonariumTV() { window.open("https://lavandaaudit.github.io/tv.ibonarium.online/", "_blank"); }
-function openSolarStability() { window.open("https://lavandaaudit.github.io/human.stability.calendar/", "_blank"); }
-function openIModular01() { window.open("https://lavandaaudit.github.io/synthesizer/", "_blank"); }
-function openIModularXIII() { window.open("https://lavandaaudit.github.io/modularxiii/", "_blank"); }
-function openMagnetLab() { window.open("https://lavandaaudit.github.io/Geospace-Activity/", "_blank"); }
-function openIDrum32() { window.open("https://lavandaaudit.github.io/ibonarium.drum.machine.32.v1.3/", "_blank"); }
-function openEcoSystem() { window.open("https://lavandaaudit.github.io/ibonarium.eco.system.radar/", "_blank"); }
-function openOceanLab() { window.open("https://lavandaaudit.github.io/ocean.ibonarium.live.lab/", "_blank"); }
-function openHumanityLab() { window.open("https://lavandaaudit.github.io/chronos7d.ua/", "_blank"); }
-function openAgroLab() { window.open("https://lavandaaudit.github.io/ibonarium.agro.ua/", "_blank"); }
-function openPhGeoLab() { window.open("https://lavandaaudit.github.io/test2/", "_blank"); }
+        async function fetchJson(url, { timeout = 9000, allowProxy = true } = {}) {
+            // 1) прямий запит (усі джерела нижче мають Access-Control-Allow-Origin: *)
+            try {
+                const ctrl = new AbortController();
+                const to = setTimeout(() => ctrl.abort(), timeout);
+                const r = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+                clearTimeout(to);
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                const txt = await r.text();
+                return JSON.parse(txt); // 429/текст помилки → JSON.parse кине виняток
+            } catch (directErr) {
+                if (!allowProxy) throw directErr;
+                // 2) резервний CORS-проксі (corsproxy.io у старій версії помер — вимагає API-ключ)
+                const ctrl = new AbortController();
+                const to = setTimeout(() => ctrl.abort(), timeout);
+                const r = await fetch(PROXY + encodeURIComponent(url), { signal: ctrl.signal, cache: 'no-store' });
+                clearTimeout(to);
+                if (!r.ok) throw new Error('proxy HTTP ' + r.status);
+                return await r.json();
+            }
+        }
 
-// ================= TRANSLATOR LINK =================
-const translatorLink = document.getElementById("translatorLink");
-translatorLink.onclick = (e) => { e.preventDefault(); window.open("https://lavandaaudit.github.io/live.monitor.lab/", "_blank"); };
+        const sleep = ms => new Promise(res => setTimeout(res, ms));
 
-// ================= FLOATING FORMULAS =================
-const formulas = [
-  "E = mc²",
-  "F = ma",
-  "∇·E = ρ/ε₀",
-  "∇×B = μ₀J",
-  "Δx·Δp ≥ ħ/2",
-  "iħ∂ψ/∂t = Ĥψ",
-  "S = k·lnΩ",
-  "a² + b² = c²",
-  "e^{iπ} + 1 = 0",
-  "lim x→∞ (1+1/x)^x = e",
-  "∂L/∂q − d/dt(∂L/∂q̇) = 0",
-  "R_{μν} − ½Rg_{μν} = 8πT_{μν}",
-  "φ(t) = A·sin(ωt + φ₀)"
-];
-const layer = document.getElementById("formulaLayer");
+        function parseGdeltDate(s) {
+            if (!s) return null;
+            const m = s.match(/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/);
+            if (!m) return null;
+            return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
+        }
 
-function spawnFormula() {
-  const f = document.createElement("div");
-  f.className = "formula";
-  f.textContent = formulas[Math.floor(Math.random()*formulas.length)];
-  f.style.left = Math.random() * 80 + 10 + "%";
-  f.style.top = Math.random() * 80 + 10 + "%";
-  f.style.animationDuration = (12 + Math.random()*10) + "s";
-  layer.appendChild(f);
-  setTimeout(() => f.remove(), 22000);
-}
-setInterval(spawnFormula, 2600);
+        /* ================= COMPOSITE (прозорі формули з реальних входів) ================= */
 
-</script>
+        function computeComposite() {
+            const g = D.gdelt;
+            const clamp01 = x => Math.max(0, Math.min(1, x));
+            // STABILITY = 100 - зважений стрес з 5 реальних фідів (ваги нормуються на доступні)
+            const parts = [
+                [0.30, g.conflict !== null ? clamp01(g.conflict / 250) : null],
+                [0.25, g.tone !== null ? clamp01(Math.abs(Math.min(g.tone, 0)) / 8) : null],
+                [0.25, D.fng.value !== null ? clamp01((100 - D.fng.value) / 100) : null],
+                [0.10, D.space.kp !== null ? clamp01(D.space.kp / 9) : null],
+                [0.10, D.seismic.count !== null ? clamp01(D.seismic.count / 300) : null]
+            ];
+            let acc = 0, w = 0;
+            parts.forEach(p => { if (p[1] !== null && p[1] !== undefined) { acc += p[0] * p[1]; w += p[0]; } });
+            D.composite.stability = w > 0 ? 100 - (acc / w) * 100 : null;
+            // IMPACT = 10 × (конфлікт/250) × (|тон|/8), шкала 0–10
+            D.composite.impact = (g.conflict !== null && g.tone !== null)
+                ? 10 * clamp01(g.conflict / 250) * clamp01(Math.abs(Math.min(g.tone, 0)) / 8)
+                : null;
+            // SUPPLY VARIANCE = стандартне відхилення останніх 12 вимірів серії (реальні дані)
+            const s = (histories.supply || []).slice(-12).map(Number).filter(v => !isNaN(v));
+            if (s.length >= 3) {
+                const mean = s.reduce((a, b) => a + b, 0) / s.length;
+                D.composite.supplyVar = Math.sqrt(s.reduce((a, b) => a + (b - mean) * (b - mean), 0) / s.length);
+            } else D.composite.supplyVar = null;
+        }
+
+        /* ================= SOURCE FETCHERS (real APIs) ================= */
+
+        // 1. GDELT DOC 2.0 — глобальна база новин (оновлюється кожні 15 хв, ліміт 1 запит/5 с)
+        // Ланцюг запитів: 2 списки статей + тон + 10 тематичних зрізів, пауза 8 с між запитами.
+        // Окремі збої не гублять решту: статус LIVE, якщо хоч 1 запит вдався.
+        async function fetchGDELT() {
+            const base = 'https://api.gdeltproject.org/api/v2/doc/doc';
+            const mk = (query, mode, timespan, max) =>
+                base + '?query=' + encodeURIComponent(query + ' sourcelang:eng') +
+                '&mode=' + mode + '&format=json&timespan=' + timespan +
+                (max ? '&maxrecords=' + max : '') + (mode === 'ArtList' ? '&sort=DateDesc' : '');
+
+            let okCount = 0;
+
+            // 1а. Збройний конфлікт: кількість згадок за 1 год + свіжі заголовки
+            try {
+                const a1 = await fetchJson(mk('(airstrike OR shelling OR missile OR offensive OR artillery OR drone)', 'ArtList', '1h', 250));
+                const arts = (a1 && Array.isArray(a1.articles)) ? a1.articles : null;
+                if (!arts) throw new Error('no articles');
+                D.gdelt.conflict = arts.length;
+                D.gdelt.conflictCap = arts.length >= 250;
+                D.gdelt.headlines = arts.slice(0, 5).map(a => ({
+                    title: a.title || '',
+                    url: a.url || '#',
+                    domain: a.domain || '',
+                    date: parseGdeltDate(a.seendate)
+                }));
+                okCount++;
+            } catch (e) { console.warn('[gdelt] armed:', e.message); }
+            await sleep(8000);
+
+            // 1б. Дипломатія: кількість згадок за 1 год
+            try {
+                const a2 = await fetchJson(mk('(sanctions OR diplomat OR treaty OR negotiation OR embassy)', 'ArtList', '1h', 250));
+                const arts2 = (a2 && Array.isArray(a2.articles)) ? a2.articles : null;
+                if (!arts2) throw new Error('no articles');
+                D.gdelt.diplo = arts2.length;
+                D.gdelt.diploCap = arts2.length >= 250;
+                okCount++;
+            } catch (e) { console.warn('[gdelt] diplo:', e.message); }
+            await sleep(8000);
+
+            // 1в. Тон конфліктних новин (остання точка добового тренду)
+            try {
+                const t1 = await fetchJson(mk('(war OR conflict OR airstrike)', 'timelinetone', '1d'));
+                const tl = t1 && t1.timeline && t1.timeline[0] && Array.isArray(t1.timeline[0].data) ? t1.timeline[0].data : null;
+                if (!tl || !tl.length) throw new Error('no tone series');
+                D.gdelt.tone = parseFloat(tl[tl.length - 1].value);
+                okCount++;
+            } catch (e) { console.warn('[gdelt] tone:', e.message); }
+            await sleep(8000);
+
+            // 1г. Тематичні зрізи: інтенсивність висвітлення (без ліміту кількості)
+            for (const tp of GDELT_TOPICS) {
+                try {
+                    const v = await fetchJson(mk(tp.q, 'timelinevol', '1d'));
+                    const tl = v && v.timeline && v.timeline[0] && Array.isArray(v.timeline[0].data) ? v.timeline[0].data : null;
+                    if (!tl || !tl.length) throw new Error('no series');
+                    D.gdelt.topics[tp.key] = parseFloat(tl[tl.length - 1].value);
+                    okCount++;
+                } catch (e) { console.warn('[gdelt] ' + tp.key + ':', e.message); }
+                await sleep(6000); // ліміт GDELT: 1 запит кожні 5 с
+            }
+
+            if (okCount === 0) throw new Error('GDELT: усі запити не вдалься');
+            computeComposite();
+            D.gdelt.ts = Date.now();
+            pushH('conflict', D.gdelt.conflict);
+            pushH('diplo', D.gdelt.diplo);
+            pushH('tone', D.gdelt.tone);
+            pushH('supply', D.gdelt.topics.supply);
+            saveHistories();
+        }
+
+        // 2. Binance — BTC/ETH/GOLD(EUR) у реальному часі + вимірювання латентності каналу
+        async function fetchBinance() {
+            const url = 'https://api.binance.com/api/v3/ticker/24hr?symbols=' +
+                encodeURIComponent('["BTCUSDT","ETHUSDT","PAXGUSDT","EURUSDT"]');
+            const t0 = performance.now();
+            const d = await fetchJson(url);
+            D.crypto.lag = Math.round(performance.now() - t0); // реальна затримка з вашого браузера
+            const m = {};
+            (Array.isArray(d) ? d : []).forEach(t => m[t.symbol] = t);
+            const btc = m.BTCUSDT, eth = m.ETHUSDT, gold = m.PAXGUSDT, eur = m.EURUSDT;
+            if (!btc || !eth) throw new Error('Binance: missing tickers');
+            D.crypto.btc = parseFloat(btc.lastPrice);
+            D.crypto.btcCh = parseFloat(btc.priceChangePercent);
+            D.crypto.eth = parseFloat(eth.lastPrice);
+            D.crypto.ethCh = parseFloat(eth.priceChangePercent);
+            if (gold) {
+                D.crypto.gold = parseFloat(gold.lastPrice);
+                D.crypto.goldCh = parseFloat(gold.priceChangePercent);
+            }
+            const lo = parseFloat(btc.lowPrice);
+            D.crypto.btcVol = lo > 0 ? (parseFloat(btc.highPrice) - lo) / lo * 100 : null;
+            if (eur) D.fx.eurUsd = parseFloat(eur.lastPrice);
+            D.crypto.ts = Date.now();
+            pushH('btc', D.crypto.btcCh);
+            pushH('gold', D.crypto.goldCh);
+            saveHistories();
+        }
+
+        // 3. Crypto Fear & Greed Index (alternative.me)
+        async function fetchFNG() {
+            const d = await fetchJson('https://api.alternative.me/fng/?limit=2');
+            if (!d || !d.data || !d.data[0]) throw new Error('FNG: empty');
+            D.fng.value = parseInt(d.data[0].value, 10);
+            D.fng.label = d.data[0].value_classification || '';
+            if (d.data[1]) { D.fng.prev = parseInt(d.data[1].value, 10); D.fng.prevLabel = d.data[1].value_classification || ''; }
+            D.fng.ts = Date.now();
+            pushH('fng', D.fng.value);
+            computeComposite();
+            saveHistories();
+        }
+
+        // 4. USGS — сейсмічна активність за 24 години
+        async function fetchUSGS() {
+            const start = new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 19);
+            const c = await fetchJson(`https://earthquake.usgs.gov/fdsnws/event/1/count?format=geojson&starttime=${start}&minmagnitude=2.5`);
+            if (c === null || c.count === undefined) throw new Error('USGS: no count');
+            D.seismic.count = c.count;
+            const q = await fetchJson(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${start}&minmagnitude=4&orderby=magnitude&limit=1`);
+            if (q && q.features && q.features[0]) {
+                D.seismic.maxMag = q.features[0].properties.mag;
+                D.seismic.maxPlace = (q.features[0].properties.place || '').replace(/^\d+ km /, '');
+            }
+            D.seismic.ts = Date.now();
+            pushH('quakes', D.seismic.count);
+            computeComposite();
+            saveHistories();
+        }
+
+        // 5. NOAA SWPC — космічна погода: Kp-індекс + рентгенівський потік сонця
+        async function fetchNOAA() {
+            const kp = await fetchJson('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json');
+            if (!Array.isArray(kp) || !kp.length) throw new Error('NOAA: no Kp');
+            const lastKp = kp[kp.length - 1];
+            D.space.kp = (lastKp.estimated_kp !== undefined ? lastKp.estimated_kp : lastKp.kp_index);
+            D.space.kpTime = lastKp.time_tag;
+
+            const xr = await fetchJson('https://services.swpc.noaa.gov/json/goes/primary/xrays-1-day.json');
+            if (!Array.isArray(xr) || !xr.length) throw new Error('NOAA: no xrays');
+            const long = xr.filter(p => p.energy === '0.1-0.8nm');
+            const lastX = (long.length ? long : xr)[(long.length ? long : xr).length - 1];
+            const f = lastX.observed_flux !== undefined ? lastX.observed_flux : lastX.flux;
+            D.space.flux = f;
+            D.space.xclass = f >= 1e-4 ? 'X' : f >= 1e-5 ? 'M' : f >= 1e-6 ? 'C' : f >= 1e-7 ? 'B' : 'A';
+            D.space.ts = Date.now();
+            pushH('kp', D.space.kp);
+            computeComposite();
+            saveHistories();
+        }
+
+        // 6. Національний банк України — офіційний курс (оновлюється щодня)
+        async function fetchNBU() {
+            const d = await fetchJson('https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json');
+            if (!Array.isArray(d) || !d.length) throw new Error('NBU: empty');
+            const usd = d.find(x => x.cc === 'USD');
+            const eur = d.find(x => x.cc === 'EUR');
+            if (!usd) throw new Error('NBU: no USD');
+            D.fx.usdUah = usd.rate;
+            D.fx.eurUah = eur ? eur.rate : null;
+            D.fx.nbuDate = usd.exchangedate || '';
+            D.fx.ts = Date.now();
+        }
+
+        // 7. NASA EONET — активні природні події світу
+        async function fetchEONET() {
+            const d = await fetchJson('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=50&days=30');
+            const ev = d && Array.isArray(d.events) ? d.events : null;
+            if (!ev) throw new Error('EONET: no events');
+            D.eonet.count = ev.length;
+            D.eonet.latest = ev.slice(0, 3).map(e => ({
+                title: e.title || '',
+                cat: e.categories && e.categories[0] ? e.categories[0].title : ''
+            }));
+            D.eonet.ts = Date.now();
+        }
+
+        /* ================= SCHEDULER ================= */
+
+        let lastGlobalSync = null;
+
+        function markOk(name) { state[name].fails = 0; state[name].lastOk = Date.now(); state[name].status = 'live'; lastGlobalSync = Date.now(); }
+        function markFail(name) {
+            const s = state[name];
+            s.fails++;
+            if (!s.lastOk) { s.status = 'off'; return; }
+            const staleMs = SOURCES[name].cadence * 2000;
+            s.status = (Date.now() - s.lastOk > staleMs * 1.5) ? 'off' : 'stale';
+        }
+
+        async function runSource(name) {
+            if (document.hidden) return; // не витрачаємо квоти, коли вкладка закрита
+            try {
+                await { gdelt: fetchGDELT, binance: fetchBinance, fng: fetchFNG, usgs: fetchUSGS, noaa: fetchNOAA, nbu: fetchNBU, eonet: fetchEONET }[name]();
+                markOk(name);
+            } catch (e) {
+                console.warn('[' + name + '] fetch failed:', e.message);
+                markFail(name);
+            }
+            render();
+        }
+
+        function scheduleAll() {
+            const delays = { binance: 0, gdelt: 500, fng: 1200, usgs: 1800, noaa: 2400, nbu: 3000, eonet: 3600 };
+            Object.keys(SOURCES).forEach(name => {
+                const ms = SOURCES[name].cadence * 1000;
+                setTimeout(() => runSource(name), delays[name] || 0);
+                setInterval(() => runSource(name), ms);
+            });
+            // повернення на вкладку → негайне оновлення джерел, що під Staле
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) {
+                    Object.keys(SOURCES).forEach(name => {
+                        if (state[name].status !== 'live') runSource(name);
+                    });
+                }
+            });
+        }
+
+        /* ================= RENDER ================= */
+
+        function gdeltAge() {
+            return D.gdelt.ts ? ` <span class="age">· ${formatRelativeTime(Date.now() - D.gdelt.ts).slice(1)} тому</span>` : '';
+        }
+
+        function renderPanel() {
+            let html = '';
+            const na = '--';
+
+            // === GDELT NEWS FLOW ===
+            html += `<div class="category">GDELT NEWS FLOW${gdeltAge()}</div>`;
+            const g = D.gdelt;
+            html += row('Збройний конфлікт (звітів/1год)', g.conflict === null ? na : (g.conflictCap ? '≥250' : g.conflict), { watch: 50, warn: 100, danger: 200 });
+            html += row('Дипломатія (звітів/1год)', g.diplo === null ? na : (g.diploCap ? '≥250' : g.diplo), { watch: 60, warn: 120, danger: 250 });
+            html += row('Тон конфліктних новин (ср.)', g.tone === null ? na : fmtVal(g.tone, 2), { danger_neg: -6, warn_neg: -4, watch_neg: -2 });
+            if (g.headlines && g.headlines.length) {
+                g.headlines.forEach(h => {
+                    const t = h.date ? h.date.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }) : '';
+                    const escTitle = (h.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                    const escDom = (h.domain || '').replace(/</g, '&lt;');
+                    html += `<a class="headline" href="${h.url || '#'}" target="_blank" rel="noopener noreferrer">${t} ${escTitle}<br><span class="hl-meta">${escDom}</span></a>`;
+                });
+            } else {
+                html += `<div class="srcnote">заголовки з'являться після першої успішної синхронізації GDELT</div>`;
+            }
+
+            // === THREAT TOPICS (GDELT, інтенсивність висвітлення) ===
+            html += `<div class="category">THREAT TOPICS · GDELT INTENSITY</div>`;
+            GDELT_TOPICS.forEach(tp => {
+                const v = D.gdelt.topics[tp.key];
+                html += row(tp.label, v === null || v === undefined ? na : fmtVal(v, 1), tp.thr);
+            });
+
+            // === COMPOSITE · композити з реальних фідів (формули відкриті) ===
+            html += `<div class="category">COMPOSITE · РОЗРАХОВАНІ З РЕАЛЬНИХ ФІДІВ</div>`;
+            html += row('Stability Index (композит 1)', D.composite.stability === null ? na : fmtVal(D.composite.stability, 1), { danger_neg: 40, warn_neg: 55, watch_neg: 70 });
+            html += row('Impact Factor (композит 2)', D.composite.impact === null ? na : fmtVal(D.composite.impact, 1), { watch: 2, warn: 4, danger: 6 });
+            html += row('Supply Variance (σ серії)', D.composite.supplyVar === null ? na : fmtVal(D.composite.supplyVar, 2), { watch: 3, warn: 6, danger: 10 });
+            html += `<div class="srcnote">S = 100 − [30%·конфлікт/250 + 25%·|тон|/8 + 25%·(100−FNG)/100 + 10%·Kp/9 + 10%·землетруси/300]</div>`;
+
+            // === CRYPTO MARKET ===
+            html += `<div class="category">CRYPTO MARKET</div>`;
+            const c = D.crypto;
+            const chThr = { watch: 5, warn: 10, danger: 20 };
+            html += row('BTC', c.btc === null ? na : '$' + c.btc.toLocaleString('en-US', { maximumFractionDigits: 0 }), null);
+            html += row('BTC 24h', c.btcCh === null ? na : fmtVal(c.btcCh, 2, '%'), chThr);
+            html += row('ETH 24h', c.ethCh === null ? na : fmtVal(c.ethCh, 2, '%'), chThr);
+            html += row('GOLD (PAXG) 24h', c.goldCh === null ? na : fmtVal(c.goldCh, 2, '%'), chThr);
+            html += row('BTC волатильність 24h', c.btcVol === null ? na : fmtVal(c.btcVol, 2, '%'), { watch: 3, warn: 6, danger: 10 });
+            html += row('Fear &amp; Greed', D.fng.value === null ? na : `${D.fng.value} · ${D.fng.label}`, { danger_neg: 20, warn_neg: 30, watch_neg: 45 });
+
+            // === FX / MONETARY ===
+            html += `<div class="category">FX · MONETARY</div>`;
+            html += row('USD/UAH (НБУ, офіц.)', D.fx.usdUah === null ? na : fmtVal(D.fx.usdUah, 4) + (D.fx.nbuDate ? ` <span class="age">${D.fx.nbuDate}</span>` : ''), null);
+            html += row('EUR/UAH (НБУ, офіц.)', D.fx.eurUah === null ? na : fmtVal(D.fx.eurUah, 4), null);
+            html += row('EUR/USD', D.fx.eurUsd === null ? na : fmtVal(D.fx.eurUsd, 4), null);
+
+            // === SEISMIC ===
+            html += `<div class="category">SEISMIC ACTIVITY · USGS</div>`;
+            html += row('Землетруси M2.5+ / 24год', D.seismic.count === null ? na : D.seismic.count, { watch: 100, warn: 150, danger: 200 });
+            html += row('Максимум за 24год', D.seismic.maxMag === null ? na : 'M' + fmtVal(D.seismic.maxMag, 1) + (D.seismic.maxPlace ? ` <span class="age">${String(D.seismic.maxPlace).slice(0, 26)}</span>` : ''), { watch: 5, warn: 5.5, danger: 6 });
+
+            // === SPACE WEATHER ===
+            html += `<div class="category">SPACE WEATHER · NOAA</div>`;
+            html += row('Kp-індекс (геомагн.)', D.space.kp === null ? na : fmtVal(D.space.kp, 1), { watch: 4, warn: 5, danger: 6 });
+            html += row('Сонячний X-ray потік', D.space.flux === null ? na : `${D.space.xclass}-class <span class="age">${Number(D.space.flux).toExponential(1)} W/m²</span>`, null);
+
+            // === NATURAL EVENTS ===
+            html += `<div class="category">NATURAL EVENTS · NASA</div>`;
+            html += row('Активні події світу', D.eonet.count === null ? na : D.eonet.count, { watch: 25, warn: 40, danger: 60 });
+            if (D.eonet.latest && D.eonet.latest.length) {
+                D.eonet.latest.forEach(e => {
+                    const esc = (e.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    html += `<div class="srcnote">· ${esc}</div>`;
+                });
+            }
+
+            // === MEASURED ===
+            html += `<div class="category">MEASURED · ВИМІРЯНО У ВАШОМУ БРАУЗЕРІ</div>`;
+            html += row('Transmission Lag (до Binance)', c.lag === null ? na : fmtVal(c.lag, 0, ' ms'), { watch: 500, warn: 1000, danger: 2000 });
+
+            // === REMOVED · чесно видалені слоти ===
+            html += `<div class="category">ВИДАЛЕНІ СЛОТИ · ДЖЕРЕЛА НЕМАЄ</div>`;
+            REMOVED.forEach(r => {
+                const esc = r[0].replace(/&/g, '&amp;').replace(/</g, '&lt;');
+                html += `<div class="srcnote">· ${esc} — ${r[1]}</div>`;
+            });
+
+            dataDiv.innerHTML = html;
+        }
+
+        function row(label, val, thr) {
+            const cls = thr ? getColorClass(val, thr) : 'val-safe';
+            return `<div class="row"><span class="label">${label}</span><span class="val ${cls}">${val}</span></div>`;
+        }
+
+        function renderSources() {
+            let html = '<div class="src-title">DATA SOURCES · REAL-TIME</div>';
+            Object.keys(SOURCES).forEach(name => {
+                const s = state[name];
+                const dotCls = { live: 'dot-live', stale: 'dot-stale', off: 'dot-off', wait: 'dot-wait' }[s.status];
+                const cad = SOURCES[name].cadence >= 60 ? (SOURCES[name].cadence / 60) + 'хв' : SOURCES[name].cadence + 'с';
+                const time = s.lastOk ? new Date(s.lastOk).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '--:--';
+                html += `<div class="src-row"><span class="dot ${dotCls}"></span><span class="src-name">${SOURCES[name].name}</span><span class="src-time">${cad} · ${time}</span></div>`;
+            });
+            const live = Object.values(state).filter(s => s.status === 'live').length;
+            html += `<div class="src-row" style="margin-top:5px;border-top:1px solid #003355;padding-top:4px"><span class="src-name">LIVE: ${live}/7 · STALE: ${Object.values(state).filter(s => s.status === 'stale').length} · OFF: ${Object.values(state).filter(s => s.status === 'off').length}</span></div>`;
+            sourcesDiv.innerHTML = html;
+        }
+
+        function render() {
+            renderPanel();
+            renderSources();
+            buildHeatmapValues();
+            updateHeatmap();
+            const live = Object.values(state).filter(s => s.status === 'live').length;
+            const waiting = Object.values(state).filter(s => s.status === 'wait').length;
+            if (live === 0 && waiting > 0) {
+                statusDiv.innerHTML = 'сканування геополітичної сфери...';
+            } else {
+                statusDiv.innerHTML = `LIVE SYNC: ${new Date(lastGlobalSync || Date.now()).toLocaleTimeString('uk-UA')} • ${live}/7 ДЖЕРЕЛ АКТИВНІ • тільки реальні дані`;
+            }
+        }
+
+        function buildHeatmapValues() {
+            heatmapValues = [];
+            const push = (v, thr) => heatmapValues.push({ color: getColor(v, thr) });
+            const g = D.gdelt, c = D.crypto;
+            push(g.conflict, { watch: 50, warn: 100, danger: 200 });
+            push(g.diplo, { watch: 60, warn: 120, danger: 250 });
+            push(g.tone, { danger_neg: -6, warn_neg: -4, watch_neg: -2 });
+            GDELT_TOPICS.forEach(tp => push(g.topics[tp.key], tp.thr));
+            push(D.composite.stability, { danger_neg: 40, warn_neg: 55, watch_neg: 70 });
+            push(D.composite.impact, { watch: 2, warn: 4, danger: 6 });
+            push(D.composite.supplyVar, { watch: 3, warn: 6, danger: 10 });
+            push(c.btcCh, { watch: 5, warn: 10, danger: 20 });
+            push(c.ethCh, { watch: 5, warn: 10, danger: 20 });
+            push(c.goldCh, { watch: 5, warn: 10, danger: 20 });
+            push(c.btcVol, { watch: 3, warn: 6, danger: 10 });
+            push(D.fng.value, { danger_neg: 20, warn_neg: 30, watch_neg: 45 });
+            push(D.fx.usdUah, null);
+            push(D.fx.eurUah, null);
+            push(D.fx.eurUsd, null);
+            push(D.seismic.count, { watch: 100, warn: 150, danger: 200 });
+            push(D.seismic.maxMag, { watch: 5, warn: 5.5, danger: 6 });
+            push(D.space.kp, { watch: 4, warn: 5, danger: 6 });
+            push(D.eonet.count, { watch: 25, warn: 40, danger: 60 });
+            push(c.lag, { watch: 500, warn: 1000, danger: 2000 });
+        }
+
+        /* ================= CANVAS: RADAR + SPARKLINES (real data) ================= */
+
+        function drawGraphHelper(title, history, mx, my, w, h, color, maxVal, unit) {
+            ctx.save(); ctx.translate(mx, my);
+            ctx.strokeStyle = 'rgba(0, 150, 255, 0.1)'; ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                let y = i * h / 4; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+            ctx.fillStyle = color; ctx.font = '10px Courier New'; ctx.fillText(title, 0, -5);
+
+            if (history.length > 1) {
+                ctx.beginPath();
+                history.forEach((v, i) => {
+                    const x = i * (w / (HISTORY_LIMIT - 1));
+                    const y = h - (Math.abs(v) / maxVal) * h;
+                    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                });
+                ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+
+                const lastV = history[history.length - 1];
+                const lastX = (history.length - 1) * (w / (HISTORY_LIMIT - 1));
+                const lastY = h - (Math.abs(lastV) / maxVal) * h;
+                ctx.beginPath(); ctx.arc(lastX, lastY, 3, 0, 6.28); ctx.fillStyle = '#fff'; ctx.fill();
+                ctx.fillStyle = color; ctx.fillText(lastV ? lastV.toFixed(1) + (unit || '') : '0', w + 5, lastY + 4);
+            } else {
+                ctx.fillStyle = '#456'; ctx.fillText('накопичення даних...', 0, h / 2);
+            }
+            ctx.restore();
+        }
+
+        // Радар працює тільки з реальними метриками; без даних вісь "падає" у центр
+        const radarKeys = [
+            { get: () => D.gdelt.conflict, l: 'CONFLICT', max: 250, thr: { watch: 50, warn: 100, danger: 200 } },
+            { get: () => D.gdelt.diplo, l: 'DIPLO', max: 250, thr: { watch: 60, warn: 120, danger: 250 } },
+            { get: () => D.gdelt.tone === null ? null : Math.min(Math.abs(Math.min(D.gdelt.tone, 0)) / 8, 1) * 100, l: 'TENSION', max: 100, thr: { watch: 25, warn: 50, danger: 75 } },
+            { get: () => D.fng.value, l: 'FEAR', max: 100, thr: { danger_neg: 20, warn_neg: 30, watch_neg: 45 } },
+            { get: () => D.space.kp, l: 'KP-INDEX', max: 9, thr: { watch: 4, warn: 5, danger: 6 } },
+            { get: () => D.seismic.count, l: 'QUAKES', max: 300, thr: { watch: 100, warn: 150, danger: 200 } },
+            { get: () => D.crypto.btcCh === null ? null : Math.abs(D.crypto.btcCh), l: 'BTC-VOL', max: 20, thr: { watch: 5, warn: 10, danger: 20 } },
+            { get: () => D.crypto.goldCh === null ? null : Math.abs(D.crypto.goldCh), l: 'GOLD-VOL', max: 10, thr: { watch: 3, warn: 5, danger: 8 } }
+        ];
+
+        function drawSystemTopology() {
+            const baseR = Math.min(canvas.width, canvas.height) * 0.22;
+            const cx = canvas.width / 2 + (canvas.width > 900 ? 60 : 0);
+            const cy = canvas.height / 2;
+
+            ctx.save();
+            ctx.translate(cx, cy);
+
+            const numTicks = 60;
+            const outerR = baseR * 1.4;
+
+            // Outer rotating dial
+            ctx.save();
+            ctx.rotate(t * 0.05);
+            ctx.beginPath();
+            ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(0, 170, 255, 0.3)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            for (let i = 0; i < numTicks; i++) {
+                const angle = (i / numTicks) * Math.PI * 2;
+                const isMajor = i % 5 === 0;
+                const r1 = outerR - (isMajor ? 10 : 5);
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(angle) * r1, Math.sin(angle) * r1);
+                ctx.lineTo(Math.cos(angle) * outerR, Math.sin(angle) * outerR);
+                ctx.strokeStyle = isMajor ? 'rgba(0, 170, 255, 0.8)' : 'rgba(0, 170, 255, 0.4)';
+                ctx.lineWidth = isMajor ? 2 : 1;
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // Counter-rotating dashed ring
+            ctx.save();
+            ctx.rotate(-t * 0.03);
+            ctx.beginPath();
+            ctx.arc(0, 0, baseR * 1.1, 0, Math.PI * 2);
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = 'rgba(0, 255, 150, 0.3)';
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+
+            const step = (Math.PI * 2) / radarKeys.length;
+
+            // Rotating labels with REAL values
+            ctx.save();
+            ctx.rotate(t * 0.1);
+            radarKeys.forEach((d, i) => {
+                const angle = i * step;
+                const rLabel = baseR * 1.25;
+                const x = Math.cos(angle) * rLabel;
+                const y = Math.sin(angle) * rLabel;
+
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(angle + Math.PI / 2);
+                const raw = d.get();
+                const val = raw === null || raw === undefined ? null : raw;
+                const color = (val === null || getColorClass(val, d.thr) === 'val-safe') ? '#0af' : getColor(val, d.thr);
+                ctx.fillStyle = color;
+                ctx.font = 'bold 11px Courier New';
+                ctx.textAlign = 'center';
+                ctx.fillText(d.l, 0, 0);
+                ctx.font = '10px Courier New';
+                ctx.fillStyle = 'rgba(255,255,255,0.7)';
+                ctx.fillText(val === null ? '--' : Number(val).toFixed(1), 0, 12);
+                ctx.restore();
+            });
+            ctx.restore();
+
+            // Radar polygon (real values only)
+            ctx.beginPath();
+            radarKeys.forEach((d, i) => {
+                const angle = i * step + (t * 0.1);
+                const raw = d.get();
+                let v = (raw === null || raw === undefined) ? 0.04 : Math.max(0.04, Math.min(1.0, Math.abs(raw) / d.max));
+                v += Math.sin(t * 3 + i) * 0.02;
+                const rVal = v * baseR;
+                const x = Math.cos(angle) * rVal;
+                const y = Math.sin(angle) * rVal;
+                i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            });
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(0, 100, 255, 0.15)';
+            ctx.fill();
+            ctx.strokeStyle = '#0af';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Alert brackets on real values beyond thresholds
+            radarKeys.forEach((d, i) => {
+                const angle = i * step + (t * 0.1);
+                const raw = d.get();
+                if (raw === null || raw === undefined) return;
+                let v = Math.max(0.04, Math.min(1.0, Math.abs(raw) / d.max));
+                v += Math.sin(t * 3 + i) * 0.02;
+                const rVal = v * baseR;
+                const x = Math.cos(angle) * rVal;
+                const y = Math.sin(angle) * rVal;
+                const status = getColorClass(raw, d.thr);
+                if (status !== 'val-safe') {
+                    ctx.save();
+                    ctx.translate(x, y);
+                    const blink = Math.sin(t * 10) * 0.5 + 0.5;
+                    ctx.strokeStyle = `rgba(${status === 'val-danger' ? '255,0,0' : '255,140,0'}, ${blink})`;
+                    ctx.lineWidth = 2;
+                    const s = 6;
+                    ctx.beginPath();
+                    ctx.moveTo(-s, -s / 2); ctx.lineTo(-s, -s); ctx.lineTo(-s / 2, -s);
+                    ctx.moveTo(s, -s / 2); ctx.lineTo(s, -s); ctx.lineTo(s / 2, -s);
+                    ctx.moveTo(-s, s / 2); ctx.lineTo(-s, s); ctx.lineTo(-s / 2, s);
+                    ctx.moveTo(s, s / 2); ctx.lineTo(s, s); ctx.lineTo(s / 2, s);
+                    ctx.stroke();
+                    ctx.restore();
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(x, y, 2, 0, Math.PI * 2);
+                    ctx.fillStyle = '#0af';
+                    ctx.fill();
+                }
+            });
+
+            // Gyro
+            ctx.save();
+            ctx.rotate(t * 0.5);
+            ctx.fillStyle = 'rgba(0, 50, 100, 0.5)';
+            ctx.beginPath();
+            ctx.moveTo(0, -10);
+            ctx.lineTo(5, 5);
+            ctx.lineTo(0, 10);
+            ctx.lineTo(-5, 5);
+            ctx.fill();
+            ctx.restore();
+
+            // Тікер навколо радара: тільки реальні значення
+            const c = D.crypto;
+            const tickerText = `BTC ${c.btcCh === null ? '--' : (c.btcCh >= 0 ? '+' : '') + c.btcCh.toFixed(2) + '%'}  ` +
+                `ETH ${c.ethCh === null ? '--' : (c.ethCh >= 0 ? '+' : '') + c.ethCh.toFixed(2) + '%'}  ` +
+                `GOLD ${c.goldCh === null ? '--' : (c.goldCh >= 0 ? '+' : '') + c.goldCh.toFixed(2) + '%'}  ` +
+                `EUR/USD ${D.fx.eurUsd === null ? '--' : D.fx.eurUsd.toFixed(4)}  ` +
+                `USD/UAH ${D.fx.usdUah === null ? '--' : D.fx.usdUah.toFixed(2)}  ` +
+                `FNG ${D.fng.value === null ? '--' : D.fng.value}`;
+            ctx.save();
+            ctx.rotate(-t * 0.2);
+            ctx.font = '10px Courier New';
+            ctx.fillStyle = 'rgba(0, 255, 100, 0.6)';
+            ctx.textAlign = 'center';
+            for (let i = 0; i < 4; i++) {
+                ctx.rotate(Math.PI / 2);
+                ctx.fillText(tickerText, 0, baseR * 0.5);
+            }
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        let t = 0;
+        function loop() {
+            t += 0.01;
+            ctx.fillStyle = 'rgba(0,0,0,0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            stars.forEach(s => {
+                const tw = Math.sin(t * s.twinkle * 15 + s.x) * 0.2;
+                ctx.fillStyle = `rgba(180,220,255,${Math.max(0.1, s.baseAlpha + tw)})`;
+                ctx.fillRect(s.x, s.y, s.size, s.size);
+            });
+
+            formulaObjs.forEach(f => {
+                f.alpha = Math.sin(t * 0.4 + f.phase) * 0.5 + 0.5;
+                ctx.fillStyle = `rgba(100,200,255,${f.alpha * 0.2})`;
+                ctx.font = '14px Courier New';
+                ctx.fillText(f.text, f.x + Math.sin(t * 0.5 + f.phase) * 30, f.y + Math.cos(t * 0.5 + f.phase) * 20);
+            });
+
+            drawSystemTopology();
+
+            if (canvas.width > 1100) {
+                const w = 160, h = 60;
+                const x1 = canvas.width - 430;
+                const x2 = canvas.width - 610;
+
+                drawGraphHelper('CONFLICT/1H', histories.conflict, x1, 80, w, h, '#f80', 250, '');
+                drawGraphHelper('TONE', histories.tone.map(v => Math.abs(v || 0)), x1, 160, w, h, '#f0f', 10, '');
+                drawGraphHelper('BTC 24H %', histories.btc, x1, 240, w, h, '#0af', 20, '%');
+                drawGraphHelper('FEAR&GREED', histories.fng, x1, 320, w, h, '#ffd700', 100, '');
+
+                drawGraphHelper('DIPLOMACY/1H', histories.diplo, x2, 80, w, h, '#0ff', 250, '');
+                drawGraphHelper('KP-INDEX', histories.kp, x2, 160, w, h, '#0f0', 9, '');
+                drawGraphHelper('QUAKES 24H', histories.quakes, x2, 240, w, h, '#ff8c00', 300, '');
+                drawGraphHelper('GOLD 24H %', histories.gold, x2, 320, w, h, '#ffd700', 10, '%');
+            }
+
+            const cx = canvas.width / 2 + (canvas.width > 900 ? 60 : 0);
+            const cy = canvas.height / 2;
+            const nodes = [];
+            const nodeCount = 12;
+            for (let i = 0; i < nodeCount; i++) {
+                const angle = (i / nodeCount) * Math.PI * 2 + t * 0.05;
+                const distance = 300;
+                nodes.push({
+                    x: cx + Math.cos(angle) * distance,
+                    y: cy + Math.sin(angle) * distance,
+                    activity: Math.sin(t + i) * 0.5 + 0.5
+                });
+            }
+            nodes.forEach((node, i) => {
+                const next = nodes[(i + 1) % nodes.length];
+                ctx.beginPath();
+                ctx.moveTo(node.x, node.y);
+                ctx.lineTo(next.x, next.y);
+                ctx.strokeStyle = `rgba(0, 100, 200, ${0.05 * node.activity})`;
+                ctx.stroke();
+            });
+
+            // Декоративні фрази (збережено з оригіналу)
+            const phrases = [
+                { text: "хто така ця людина", x: 0.15, y: 0.25, phase: 0 },
+                { text: "клубок диких змій", x: 0.75, y: 0.35, phase: 1.5 },
+                { text: "які рідко бувають", x: 0.25, y: 0.65, phase: 3 },
+                { text: "спокійні разом", x: 0.85, y: 0.55, phase: 4.5 },
+                { text: "і ось вони розповзлись", x: 0.45, y: 0.15, phase: 6 },
+                { text: "в пошуках здобичі", x: 0.65, y: 0.75, phase: 7.5 }
+            ];
+
+            const phraseDuration = 9;
+            const fadeTime = 2;
+
+            phrases.forEach(phrase => {
+                const phraseTime = (t + phrase.phase) % phraseDuration;
+                const phraseProgress = phraseTime / phraseDuration;
+
+                let phraseAlpha = 0;
+                if (phraseProgress < fadeTime / phraseDuration) {
+                    phraseAlpha = (phraseProgress / (fadeTime / phraseDuration));
+                } else if (phraseProgress > 1 - (fadeTime / phraseDuration)) {
+                    phraseAlpha = ((1 - phraseProgress) / (fadeTime / phraseDuration));
+                } else {
+                    phraseAlpha = 1;
+                }
+
+                if (phraseAlpha > 0.01) {
+                    ctx.save();
+                    ctx.fillStyle = `rgba(100, 200, 255, ${phraseAlpha * 0.25})`;
+                    ctx.font = canvas.width < 768 ? '11px Courier New' : '13px Courier New';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.shadowColor = `rgba(0, 170, 255, ${phraseAlpha * 0.4})`;
+                    ctx.shadowBlur = 10;
+                    const px = phrase.x * canvas.width;
+                    const py = phrase.y * canvas.height;
+                    const drift = Math.sin(t * 0.3 + phrase.phase) * 15;
+                    ctx.fillText(phrase.text, px + drift, py);
+                    ctx.restore();
+                }
+            });
+
+            requestAnimationFrame(loop);
+        }
+        loop();
+
+        scheduleAll();
+        render();
+    </script>
 </body>
+
 </html>
