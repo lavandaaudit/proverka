@@ -120,7 +120,7 @@
         /* ALERT LOG PANEL - зліва знизу */
         #alerts {
             position: absolute;
-            left: 20px;
+            left: 16px;
             bottom: 20px;
             width: 550px;
             height: 175px;
@@ -160,7 +160,7 @@
         #data-main {
             position: absolute;
             top: 80px;
-            left: 20px;
+            left: 16px;
             bottom: 210px;
             width: 550px;
             font-size: 11px;
@@ -168,10 +168,9 @@
             overflow-y: auto;
             color: #0f0;
             display: grid;
-            grid-template-columns: auto auto;
+            grid-template-columns: 1fr;
             align-content: start;
             justify-content: start;
-            column-gap: 25px;
             row-gap: 2px;
             padding-right: 15px;
             scrollbar-width: thin;
@@ -230,10 +229,13 @@
         /* STYLES */
         .category {
             margin: 12px 0 6px 0;
+        }
+
+        /* рядок заголовка категорії: назва зліва, метадані справа */
+        .cat-head {
             font-size: 12px;
             color: #0af;
             font-weight: bold;
-            grid-column: span 2;
             border-bottom: 2px solid #004466;
             padding-bottom: 2px;
             text-transform: uppercase;
@@ -276,11 +278,13 @@
         }
 
         .cat-grid {
-            grid-column: span 2;
+            display: grid;
+            grid-template-columns: 1fr; /* всі метрики компактно в один стовпчик */
+            align-content: start;
         }
 
         .row {
-            white-space: pre;
+            white-space: nowrap;
             opacity: 0.9;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -327,6 +331,7 @@
                 flex-direction: column;
                 pointer-events: auto;
                 overflow-y: auto;
+                overflow-x: hidden;
                 padding: 16px;
                 box-sizing: border-box;
                 background: rgba(0, 0, 0, 0.5);
@@ -427,13 +432,13 @@
         updateClock();
 
         /* ==================================================================
-           PROXY LAYER · direct -> allorigins -> codetabs -> wrap -> corsproxy
+           PROXY LAYER · direct -> allorigins -> codetabs -> wrap -> jina reader
            ================================================================== */
         const PROXIES = [
             { name: 'allorigins', build: u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u) },
             { name: 'codetabs', build: u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u) },
             { name: 'allorigins-wrap', build: u => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u), wrap: true },
-            { name: 'corsproxy.io', build: u => 'https://corsproxy.io/?url=' + encodeURIComponent(u) }
+            { name: 'jina', build: u => 'https://r.jina.ai/' + u, txt: true }
         ];
         let proxyStats = {};
         PROXIES.forEach(p => proxyStats[p.name] = { ok: null, ms: 0, fails: 0, last: null });
@@ -480,10 +485,17 @@
             for (const p of order) {
                 const ps = proxyStats[p.name];
                 if (ps.fails >= 2 && ps.last && Date.now() - ps.last < 30000) continue;
-                const res = await timedFetch(p.build(url), opts.timeout, opts.raw);
+                if (p.txt && opts.raw) continue; /* текстові фіди не ганяти через reader-проксі */
+                const res = await timedFetch(p.build(url), opts.timeout, opts.raw || p.txt);
                 proxyStats[p.name].last = Date.now();
                 if (res.ok) {
                     let j = res.json;
+                    if (p.txt && typeof j === 'string') {
+                        /* r.jina.ai обгортає відповідь у markdown — витягуємо чистий JSON */
+                        const bi = j.indexOf('{'), bk = j.lastIndexOf('}');
+                        if (bi < 0 || bk <= bi) { proxyStats[p.name].ok = false; proxyStats[p.name].fails++; continue; }
+                        try { j = JSON.parse(j.slice(bi, bk + 1)); } catch (e) { proxyStats[p.name].ok = false; proxyStats[p.name].fails++; continue; }
+                    }
                     if (p.wrap && !opts.raw) {
                         if (!j || typeof j.contents !== 'string') { proxyStats[p.name].ok = false; proxyStats[p.name].fails++; continue; }
                         try { j = JSON.parse(j.contents); } catch (e) { proxyStats[p.name].ok = false; proxyStats[p.name].fails++; continue; }
@@ -510,7 +522,7 @@
             return Number.isInteger(n) ? String(n) : n.toFixed(digits);
         }
         function getColorClass(val, thresholds) {
-            if (val === null || val === undefined || val === '--') return 'val-safe';
+            if (val === null || val === undefined || val === '--' || !thresholds) return 'val-safe';
             let v = parseFloat(val);
             if (Number.isNaN(v)) return 'val-safe';
             if (thresholds.danger !== undefined && v >= thresholds.danger) return 'val-danger';
@@ -696,7 +708,7 @@
                 el.className = 'category';
                 el.id = 'cat-' + c.id;
                 catState[c.id] = { running: false, ok: null, at: null, ms: 0, lastHtml: null };
-                el.innerHTML = catHeader(c, catState[c.id]) + '<div class="cat-grid">' + row('Статус', 'завантаження...', 'muted') + '</div>';
+                el.innerHTML = '<div class="cat-head">' + catHeader(c, catState[c.id]) + '</div><div class="cat-grid">' + row('Статус', 'завантаження...', 'muted') + '</div>';
                 dataDiv.appendChild(el);
                 catEls[c.id] = el;
             });
@@ -717,15 +729,15 @@
                 const okFlag = out && out.ok === false ? false : !!html;
                 st.ok = okFlag;
                 if (okFlag && html) st.lastHtml = html;
-                const body = (okFlag && html) ? html
+                const body = html ? html
                     : (st.lastHtml ? st.lastHtml + row('Оновлення', 'джерело тимчасово недоступне · показані останні дані', 'val-watch')
                     : row('Статус', 'джерело недоступне', 'val-danger'));
-                catEls[c.id].innerHTML = catHeader(c, st) + '<div class="cat-grid">' + body + '</div>';
+                catEls[c.id].innerHTML = '<div class="cat-head">' + catHeader(c, st) + '</div><div class="cat-grid">' + body + '</div>';
                 if (out && Array.isArray(out.heat)) heatmapData[c.id] = out.heat;
             } catch (e) {
                 st.ok = false;
                 const errRow = row('Помилка', String(e).slice(0, 60), 'val-danger');
-                catEls[c.id].innerHTML = catHeader(c, st) + '<div class="cat-grid">' + (st.lastHtml ? st.lastHtml + errRow : errRow) + '</div>';
+                catEls[c.id].innerHTML = '<div class="cat-head">' + catHeader(c, st) + '</div><div class="cat-grid">' + (st.lastHtml ? st.lastHtml + errRow : errRow) + '</div>';
             }
             st.ms = Math.round(performance.now() - t0);
             st.at = Date.now();
@@ -782,8 +794,10 @@
             } catch (e) { }
         }
         async function yahooQuote(symbol) {
+            const YH_HOSTS = ['query1', 'query2'];
             for (let attempt = 0; attempt < 2; attempt++) {
-                const dat = await fetchChain(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`, { direct: false, src: 'yahoo', rotate: attempt, timeout: 7000 });
+                const host = YH_HOSTS[(attempt + symbol.length) % YH_HOSTS.length];
+                const dat = await fetchChain(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`, { direct: false, src: 'yahoo', rotate: attempt, timeout: 8000 });
                 if (dat && dat.chart && dat.chart.result && dat.chart.result[0] && dat.chart.result[0].meta) {
                     const m = dat.chart.result[0].meta;
                     if (m.regularMarketPrice) {
@@ -794,12 +808,58 @@
                 }
                 if (attempt < 1) await new Promise(r => setTimeout(r, 400));
             }
+            /* Fallback: FRED fredgraph.csv (денний закритий) або gold-api для золота */
+            const fb = symbol === 'GC=F' ? await goldApiQuote() : await fredQuote(symbol);
+            if (fb) { qCacheSet(symbol, fb); return fb; }
+            const cb = await cboeQuote(symbol);
+            if (cb) { qCacheSet(symbol, cb); return cb; }
             return qCacheGet(symbol);
+        }
+        const FRED_SYMBOLS = { '^VIX': 'VIXCLS', '^GSPC': 'SP500', 'CL=F': 'DCOILWTICO' };
+        async function fredQuote(symbol) {
+            const id = FRED_SYMBOLS[symbol];
+            if (!id) return null;
+            const r = await fetchChain('https://fred.stlouisfed.org/graph/fredgraph.csv?id=' + id, { src: 'fred', raw: true, direct: true, timeout: 9000 });
+            if (typeof r === 'string' && r.indexOf(',') > 0) {
+                const lines = r.trim().split('\n');
+                for (let i = lines.length - 1; i >= 0; i--) {
+                    const parts = lines[i].split(',');
+                    const v = parseFloat(parts[1]);
+                    if (!Number.isNaN(v) && v > 0) {
+                        let prev = 0;
+                        for (let k = i - 1; k >= 0 && k >= i - 10; k--) {
+                            const pv = parseFloat(lines[k].split(',')[1]);
+                            if (!Number.isNaN(pv) && pv > 0) { prev = pv; break; }
+                        }
+                        return { price: v, prev, fred: true };
+                    }
+                }
+            }
+            return null;
+        }
+        async function goldApiQuote() {
+            const g = await fetchChain('https://api.gold-api.com/price/XAU', { src: 'gold-api', timeout: 8000 });
+            if (g && typeof g.price === 'number' && g.price > 0) return { price: g.price, prev: 0, live: true };
+            return null;
+        }
+        async function cboeQuote(symbol) {
+            const map = { '^VIX': '_VIX', '^GSPC': '_SPX' };
+            const id = map[symbol];
+            if (!id) return null;
+            const j = await fetchChain('https://cdn.cboe.com/api/global/delayed_quotes/quotes/' + id + '.json', { src: 'cboe', timeout: 9000 });
+            const q0 = j && j.data && Array.isArray(j.data.quotes) && j.data.quotes[0];
+            const p = q0 && (q0.last_trade_price || q0.lastPrice);
+            if (p && p > 0) return { price: p, prev: q0.previous_close || 0, cboe: true };
+            return null;
         }
         function quoteRow(name, q, th, digits) {
             if (!q || !q.price) return row(name, '--', 'val-danger');
             const cls = getColorClass(q.price, th);
-            const tag = q.cached ? ` <span class="tag">кеш ${agoStr(q.cached)}</span>` : '';
+            let tag = '';
+            if (q.cached) tag = ` <span class="tag">кеш ${agoStr(q.cached)}</span>`;
+            else if (q.fred) tag = ' <span class="tag">fred 1d</span>';
+            else if (q.cboe) tag = ' <span class="tag">cboe 15m</span>';
+            else if (q.live) tag = ' <span class="tag">realtime</span>';
             let delta = '';
             if (q.prev) {
                 const p = (q.price - q.prev) / q.prev * 100;
@@ -979,10 +1039,10 @@
                 checkAlert('market', 'Fear&Greed', fngVal <= 25 ? 100 - fngVal : fngVal, fngVal <= 25 ? { warn: 76, danger: 86 } : { watch: 76, warn: 86, danger: 95 }, '');
             }
             const yq = await Promise.all([
-                yahooQuote('%5EVIX').then(q => { vix = q ? q.price : null; return quoteRow('VIX волатильність', q, { watch: 20, warn: 30, danger: 40 }, 2); }),
-                yahooQuote('%5EGSPC').then(q => quoteRow('S&P 500', q, null, 2)),
-                yahooQuote('GC%3DF').then(q => quoteRow('Золото', q, null, 2)),
-                yahooQuote('CL%3DF').then(q => quoteRow('WTI нафта', q, null, 2))
+                yahooQuote('^VIX').then(q => { vix = q ? q.price : null; return quoteRow('VIX волатильність', q, { watch: 20, warn: 30, danger: 40 }, 2); }),
+                yahooQuote('^GSPC').then(q => quoteRow('S&P 500', q, null, 2)),
+                yahooQuote('GC=F').then(q => quoteRow('Золото', q, null, 2)),
+                yahooQuote('CL=F').then(q => quoteRow('WTI нафта', q, null, 2))
             ]);
             yq.forEach(r => h.push(r));
             if (vix !== null) {
@@ -1002,23 +1062,33 @@
         async function catGeopol() {
             const h = [], heat = [];
             const gd = await fetchChain('https://api.gdeltproject.org/api/v2/doc/doc?query=instability%20OR%20crisis%20OR%20conflict%20OR%20riot&mode=ArtList&format=json&maxrecords=75&timespan=1h&sort=DateDesc', { src: 'gdelt-geo', timeout: 15000 });
+            let arts = null, cachedTs = null;
             if (gd && gd.articles && gd.articles.length) {
-                const count = gd.articles.length;
-                h.push(rowT('Статей/год (instability)', count, { watch: 40, warn: 55, danger: 70 }, '', 0));
-                gd.articles.slice(0, 5).forEach(a => {
+                arts = gd.articles;
+                cacheSet('gdeltGeoCache', { articles: arts.slice(0, 75), ts: Date.now() });
+            } else {
+                const cached = cacheGet('gdeltGeoCache', 12 * 3600e3);
+                if (cached && Array.isArray(cached.articles) && cached.articles.length) { arts = cached.articles; cachedTs = cached.ts; }
+            }
+            if (arts) {
+                const count = arts.length;
+                const suffix = cachedTs ? ' · кеш ' + agoStr(cachedTs) : '';
+                h.push(rowT('Статей/год (instability)', count, { watch: 40, warn: 55, danger: 70 }, suffix, 0));
+                arts.slice(0, 5).forEach(a => {
                     h.push(row('NEWS', (a.title || '').substring(0, 48), 'val-watch'));
                     heat.push(heatOf(30, { warn: 55 }));
                 });
                 heat.push(heatOf(count, { watch: 40, warn: 55, danger: 70 }));
-                checkAlert('gdelt', 'Instability потік', count, { watch: 40, warn: 55, danger: 70 }, ' ст/h');
-                survivalData.sociopolitical_chaos = Math.min(1, count / 60);
-                pushHistory(histories.sentiment, Math.min(100, count / 60 * 100));
-            } else {
-                survivalData.sociopolitical_chaos = 0.3;
-                h.push(row('Статус', 'GDELT недоступне (429) · останні дані збережено', 'val-watch'));
-                return { html: h.join(''), heat: [], ok: false };
+                if (!cachedTs) {
+                    checkAlert('gdelt', 'Instability потік', count, { watch: 40, warn: 55, danger: 70 }, ' ст/h');
+                    survivalData.sociopolitical_chaos = Math.min(1, count / 60);
+                    pushHistory(histories.sentiment, Math.min(100, count / 60 * 100));
+                }
+                if (cachedTs) return { html: h.join(''), heat: [], ok: false };
+                return { html: h.join(''), heat };
             }
-            return { html: h.join(''), heat };
+            survivalData.sociopolitical_chaos = 0.3;
+            return { html: row('Статус', 'GDELT недоступне · кешу ще немає (з′явиться після першого успішного циклу)', 'val-danger'), heat: [], ok: false };
         }
 
         /* ==================================================================
@@ -1181,8 +1251,9 @@
                 h.push(row('FireHOL L1 blocklist', String(fireN) + ' IP/мереж'));
             }
 
-            /* --- 7. GDELT кіберновини 24h --- */
+            /* --- 7. GDELT кіберновини 24h (кеш на випадок 429) --- */
             if (news && Array.isArray(news.articles) && news.articles.length) {
+                cacheSet('gdeltCyberCache', { articles: news.articles.slice(0, 40), ts: Date.now() });
                 gotAny++;
                 newsCount = news.articles.length;
                 h.push(rowT('Кіберновини/24h (GDELT)', newsCount + (newsCount >= 250 ? '+' : ''), { watch: 120, warn: 180, danger: 240 }, '', 0));
@@ -1191,6 +1262,15 @@
                 });
                 pushHistory(histories.cyberNews, Math.min(250, newsCount));
                 if (newsCount < 250) checkAlert('gdelt-cyber', 'Сплеск кіберновин', newsCount, { watch: 120, warn: 180, danger: 240 }, ' ст/24h');
+            } else {
+                const cn = cacheGet('gdeltCyberCache', 12 * 3600e3);
+                if (cn && Array.isArray(cn.articles) && cn.articles.length) {
+                    newsCount = cn.articles.length;
+                    h.push(rowT('Кіберновини/24h (GDELT)', String(newsCount), { watch: 120, warn: 180, danger: 240 }, ' · кеш ' + agoStr(cn.ts), 0));
+                    cn.articles.slice(0, 4).forEach(a => {
+                        h.push(row('CYBER NEWS · ' + String(a.domain || '').substring(0, 16), (a.title || '').substring(0, 42), 'val-watch'));
+                    });
+                }
             }
 
             survivalData.cyber_stress = clamp01(
@@ -1202,7 +1282,7 @@
                 Math.min(1, newsCount / 240) * 0.22
             );
             if (gotAny) pushHistory(histories.cyber, survivalData.cyber_stress * 10);
-            if (!gotAny) return { html: row('Статус', 'усі кіберджерела недоступні', 'val-danger'), heat: [], ok: false };
+            if (!gotAny) return { html: h.length ? h.join('') + row('Статус', 'прямі кіберджерела недоступні · показані кешовані дані', 'val-watch') : row('Статус', 'усі кіберджерела недоступні', 'val-danger'), heat: [], ok: false };
             return { html: h.join(''), heat };
         }
 
