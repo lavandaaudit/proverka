@@ -463,7 +463,7 @@
             const direct = opts.direct !== false;
             const src = opts.src || 'unknown';
             if (direct) {
-                const d = await timedFetch(url);
+                const d = await timedFetch(url, opts.timeout);
                 if (d.ok) { srcMark(src, true, d.ms, 'direct'); return d.json; }
                 srcMark(src, false, d.ms, 'direct', 'HTTP ' + d.status + (d.err ? ' ' + d.err : ''));
             }
@@ -474,7 +474,9 @@
                 if (idx > 0) order.unshift(order.splice(idx, 1)[0]);
             }
             for (const p of order) {
-                const res = await timedFetch(p.build(url));
+                const ps = proxyStats[p.name];
+                if (ps.fails >= 2 && ps.last && Date.now() - ps.last < 30000) continue; /* circuit breaker: свіжомертвий проксі пропускаємо */
+                const res = await timedFetch(p.build(url), opts.timeout);
                 proxyStats[p.name].last = Date.now();
                 if (res.ok) {
                     let j = res.json;
@@ -574,7 +576,7 @@
         let realData = { seismic: 0.5, magnetic: 0.5, atmosphere_wind: 0.5, atmosphere_pressure: 0.5, atmosphere_temp: 0.5, ocean: 0.5, solar_radiation: 0.5, solar_wind: 0.5, precipitation: 0.5, chaos: 0.5 };
         let solarIndices = { f107: 120, kp: 2.0, ap: 12, dst: -15, ssn: 85, xray: -6.5, proton: 0.3, electron: 150, bz: -2.5, density: null };
         let earthEnvData = { air_quality_pm25: 15, air_quality_aqi: 45, co: 0.4, no2: 25, o3: 40, so2: 10, uv_index: 3.5, humidity: 65, cloud_cover: 45, visibility: 12 };
-        let quakeMax = 0, quakeCount = 0, auroraKyiv = null;
+        let quakeMax = 0, quakeCount = 0;
 
         const HISTORY_LIMIT = 50;
         let dataHistory = {}; Object.keys(realData).forEach(k => dataHistory[k] = []);
@@ -619,15 +621,12 @@
             { id: 'cities', title: 'МІСТА УКРАЇНИ', interval: 120, fn: () => catCities() },
             { id: 'air', title: 'ПОВІТРЯ (ENV)', interval: 120, fn: () => catAir() },
             { id: 'space', title: 'КОСМОС (SOLAR)', interval: 60, fn: () => catSpace() },
-            { id: 'geo', title: 'ГЕОМАГНІТНИЙ ПРОГНОЗ', interval: 600, fn: () => catGeo() },
             { id: 'water', title: 'ВОДА (GLOBAL)', interval: 600, fn: () => catWater() },
             { id: 'energy', title: 'ЕНЕРГІЯ (COMMODITIES)', interval: 300, fn: () => catEnergy() },
             { id: 'agro', title: 'АГРО (COMMODITIES)', interval: 600, fn: () => catAgro() },
-            { id: 'indices', title: 'ІНДІКСИ РИНКІВ', interval: 300, fn: () => catIndices() },
             { id: 'quakes', title: 'ЗЕМЛЕТРУСИ', interval: 60, fn: () => catQuakes() },
             { id: 'crypto', title: 'CRYPTO & MARKET', interval: 60, fn: () => catCrypto() },
-            { id: 'fx', title: 'ВАЛЮТИ', interval: 300, fn: () => catFx() },
-            { id: 'sources', title: 'ДЖЕРЕЛА / ПРОКСІ · СТАТУС', interval: 5, fn: () => catSources() }
+            { id: 'fx', title: 'ВАЛЮТИ', interval: 300, fn: () => catFx() }
         ];
         const catEls = {}, catState = {};
         function buildCategories() {
@@ -814,11 +813,11 @@
             return { html: row('Статус', 'air-quality недоступне', 'val-danger'), heat: [] };
         }
         /* ==================================================================
-           CAT 4 · КОСМОС (SOLAR) — NOAA SWPC real-time + ISS + Місяць
+           CAT 4 · КОСМОС (SOLAR) — NOAA SWPC real-time + F10.7 + SSN + ISS + Місяць
            ================================================================== */
         async function catSpace() {
             const h = [], heat = [];
-            const [spd, mag, kp1m, kp3h, dst, flare, prot, iss] = await Promise.all([
+            const [spd, mag, kp1m, kp3h, dst, flare, prot, iss, f107, cyc] = await Promise.all([
                 fetchChain('https://services.swpc.noaa.gov/products/summary/solar-wind-speed.json', { src: 'noaa-speed' }),
                 fetchChain('https://services.swpc.noaa.gov/products/summary/solar-wind-mag-field.json', { src: 'noaa-mag' }),
                 fetchChain('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json', { src: 'noaa-kp1m' }),
@@ -826,7 +825,9 @@
                 fetchChain('https://services.swpc.noaa.gov/products/kyoto-dst.json', { src: 'noaa-dst' }),
                 fetchChain('https://services.swpc.noaa.gov/json/goes/primary/xray-flares-latest.json', { src: 'noaa-xray' }),
                 fetchChain('https://services.swpc.noaa.gov/json/goes/primary/integral-protons-1-day.json', { src: 'noaa-proton' }),
-                fetchChain('https://api.wheretheiss.at/v1/satellites/25544', { src: 'wheretheiss' })
+                fetchChain('https://api.wheretheiss.at/v1/satellites/25544', { src: 'wheretheiss' }),
+                fetchChain('https://services.swpc.noaa.gov/products/summary/10cm-flux.json', { src: 'noaa-f107' }),
+                fetchChain('https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json', { src: 'noaa-cycle' })
             ]);
 
             // Solar wind speed (real)
@@ -904,6 +905,25 @@
                 }
             }
 
+            // F10.7 + SSN (перенесено з видаленої категорії ГЕОМАГНІТНИЙ ПРОГНОЗ)
+            if (Array.isArray(f107) && f107.length && f107[0].flux !== undefined) {
+                solarIndices.f107 = f107[0].flux;
+                h.push(rowT('F10.7 потік', f107[0].flux, { watch: 150, warn: 200, danger: 300 }, ' sfu', 0));
+                heat.push(heatOf(f107[0].flux, { watch: 150, warn: 200, danger: 300 }));
+            }
+            if (Array.isArray(cyc) && cyc.length) {
+                let ssn = null;
+                for (let i = cyc.length - 1; i >= 0; i--) {
+                    const v = cyc[i].observed_swpc_ssn;
+                    if (v !== undefined && v !== null && v >= 0) { ssn = v; break; }
+                }
+                if (ssn !== null) {
+                    solarIndices.ssn = ssn;
+                    h.push(rowT('SSN (сон. плями)', ssn, { watch: 100, warn: 150, danger: 200 }, '', 0));
+                    heat.push(heatOf(ssn, { watch: 100, warn: 150, danger: 200 }));
+                }
+            }
+
             // ISS
             if (iss && iss.latitude !== undefined) {
                 h.push(row('ISS позиція', `${fmtV(iss.latitude, 2)}° / ${fmtV(iss.longitude, 2)}°`));
@@ -919,71 +939,7 @@
         }
 
         /* ==================================================================
-           CAT 5 · ГЕОМАГНІТНИЙ ПРОГНОЗ + АВРОРА + F10.7 + SSN
-           ================================================================== */
-        async function catGeo() {
-            const h = [], heat = [];
-            const [kpf, f107, cyc, ov] = await Promise.all([
-                fetchChain('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json', { src: 'noaa-kpfc' }),
-                fetchChain('https://services.swpc.noaa.gov/products/summary/10cm-flux.json', { src: 'noaa-f107' }),
-                fetchChain('https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json', { src: 'noaa-cycle' }),
-                fetchChain('https://services.swpc.noaa.gov/json/ovation_aurora_latest.json', { src: 'noaa-aurora' })
-            ]);
-
-            if (Array.isArray(kpf) && kpf.length) {
-                const now = Date.now();
-                const fut = kpf.filter(r => r.kp !== undefined && new Date(r.time_tag).getTime() > now - 3600e3).slice(0, 8);
-                const vals = fut.map(r => parseFloat(r.kp)).filter(v => !isNaN(v));
-                if (vals.length) {
-                    const mx = Math.max(...vals);
-                    const th = { watch: 5, warn: 6, danger: 7 };
-                    h.push(rowT('Kp прогноз 24h max', mx, th, ''));
-                    heat.push(heatOf(mx, th));
-                    const scale = mx >= 7 ? 'strong storm (G3+)' : (mx >= 6 ? 'moderate storm (G2)' : (mx >= 5 ? 'minor storm (G1)' : 'спокійно'));
-                    h.push(row('Магніт. бурі', scale, getColorClass(mx, th)));
-                    h.push(row('Kp по 3г', vals.map(v => v.toFixed(0)).join(' ')));
-                }
-            }
-
-            if (Array.isArray(f107) && f107.length && f107[0].flux !== undefined) {
-                solarIndices.f107 = f107[0].flux;
-                h.push(rowT('F10.7 потік', f107[0].flux, { watch: 150, warn: 200, danger: 300 }, ' sfu', 0));
-                heat.push(heatOf(f107[0].flux, { watch: 150, warn: 200, danger: 300 }));
-            }
-
-            if (Array.isArray(cyc) && cyc.length) {
-                let ssn = null;
-                for (let i = cyc.length - 1; i >= 0; i--) {
-                    const v = cyc[i].observed_swpc_ssn;
-                    if (v !== undefined && v !== null && v >= 0) { ssn = v; break; }
-                }
-                if (ssn !== null) {
-                    solarIndices.ssn = ssn;
-                    h.push(rowT('SSN (сон. плями)', ssn, { watch: 100, warn: 150, danger: 200 }, '', 0));
-                    heat.push(heatOf(ssn, { watch: 100, warn: 150, danger: 200 }));
-                }
-            }
-
-            // Aurora probability над Києвом (OVATION MultiPoint: [lon, lat, value] x 65160)
-            if (ov && Array.isArray(ov.coordinates) && ov.coordinates.length) {
-                let prob = null, bestD = 1e9;
-                for (const p of ov.coordinates) {
-                    if (!Array.isArray(p) || p.length < 3) continue;
-                    const d = (p[0] - 30.52) ** 2 + (p[1] - 50.45) ** 2;
-                    if (d < bestD) { bestD = d; prob = parseFloat(p[2]); }
-                }
-                if (prob !== null && !isNaN(prob) && bestD < 9) {
-                    auroraKyiv = prob;
-                    h.push(rowT('Аврора (Київ)', prob, { watch: 15, warn: 30, danger: 50 }, ' %', 0));
-                    heat.push(heatOf(prob, { watch: 15, warn: 30, danger: 50 }));
-                    h.push(row('Аврора знімок', `forecast ${ov['Forecast Time'] ? String(ov['Forecast Time']).slice(11, 16) : '--'} UTC`, 'muted'));
-                }
-            }
-            return { html: h.join('') || row('Статус', 'немає даних прогнозу', 'val-danger'), heat };
-        }
-
-        /* ==================================================================
-           CAT 6 · ВОДА (GLOBAL) — 6 точок паралельно
+           CAT 5 · ВОДА (GLOBAL) — 6 точок паралельно
            ================================================================== */
         async function catWater() {
             const h = [], heat = [];
@@ -1018,16 +974,37 @@
         /* ==================================================================
            MARKET CORE · Yahoo Finance через проксі-ланцюг (v8 chart)
            ================================================================== */
+        const YH_HOSTS = ['query1', 'query2'];
+        function qCacheGet(sym) {
+            try {
+                const raw = JSON.parse(localStorage.getItem('qcache') || '{}');
+                const e = raw[sym];
+                if (e && e.price && Date.now() - e.ts < 7 * 864e5) return { price: e.price, prev: e.prev || 0, cached: e.ts };
+            } catch (e) {}
+            return null;
+        }
+        function qCacheSet(sym, q) {
+            try {
+                const raw = JSON.parse(localStorage.getItem('qcache') || '{}');
+                raw[sym] = { price: q.price, prev: q.prev, ts: Date.now() };
+                localStorage.setItem('qcache', JSON.stringify(raw));
+            } catch (e) {}
+        }
         async function yahooQuote(symbol) {
-            for (let attempt = 0; attempt < 3; attempt++) {
-                const dat = await fetchChain(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`, { direct: false, src: 'yahoo-finance', rotate: attempt });
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const host = YH_HOSTS[(attempt + symbol.length) % YH_HOSTS.length];
+                const dat = await fetchChain(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`, { direct: false, src: 'yahoo-finance', rotate: attempt, timeout: 7000 });
                 if (dat && dat.chart && dat.chart.result && dat.chart.result[0] && dat.chart.result[0].meta) {
                     const m = dat.chart.result[0].meta;
-                    if (m.regularMarketPrice) return { price: m.regularMarketPrice, prev: m.chartPreviousClose || m.previousClose || 0 };
+                    if (m.regularMarketPrice) {
+                        const q = { price: m.regularMarketPrice, prev: m.chartPreviousClose || m.previousClose || 0 };
+                        qCacheSet(symbol, q);
+                        return q;
+                    }
                 }
-                if (attempt < 2) await new Promise(r => setTimeout(r, 700));
+                if (attempt < 1) await new Promise(r => setTimeout(r, 400));
             }
-            return null;
+            return qCacheGet(symbol);
         }
         async function yahooPool(list, render) {
             const out = new Array(list.length);
@@ -1045,11 +1022,12 @@
             if (!q || !q.price) return row(name, '--', 'val-danger');
             heat.push(heatOf(q.price, th));
             const cls = getColorClass(q.price, th);
-            return `<div class="row"><span class="label">${name} </span><span class="val ${cls}">${fmtV(q.price, digits)}${deltaHtml(q.price, q.prev)}</span></div>`;
+            const tag = q.cached ? ` <span class="tag">кеш ${agoStr(q.cached)}</span>` : '';
+            return `<div class="row"><span class="label">${name} </span><span class="val ${cls}">${fmtV(q.price, digits)}${tag}${deltaHtml(q.price, q.prev)}</span></div>`;
         }
 
         /* ==================================================================
-           CAT 7 · ЕНЕРГІЯ
+           CAT 6 · ЕНЕРГІЯ
            ================================================================== */
         async function catEnergy() {
             const h = [], heat = [];
@@ -1066,11 +1044,11 @@
             ];
             const html = await yahooPool(list, (c, q) => quoteRow(c.name, q, c.th, 2, heat));
             const wti = list.findIndex(x => x.symbol === 'CL=F');
-            return { html: html || row('Статус', 'yahoo через проксі недоступний', 'val-danger'), heat };
+            return { html: html || row('Статус', 'yahoo/проксі недоступні · кешу немає', 'val-danger'), heat };
         }
 
         /* ==================================================================
-           CAT 8 · АГРО
+           CAT 7 · АГРО
            ================================================================== */
         async function catAgro() {
             const h = [], heat = [];
@@ -1085,27 +1063,11 @@
                 { symbol: 'ZR=F', name: 'Рис', th: { watch: 18, warn: 21, danger: 24 } }
             ];
             const html = await yahooPool(list, (c, q) => quoteRow(c.name, q, c.th, 2, heat));
-            return { html: html || row('Статус', 'yahoo через проксі недоступний', 'val-danger'), heat };
+            return { html: html || row('Статус', 'yahoo/проксі недоступні · кешу немає', 'val-danger'), heat };
         }
 
         /* ==================================================================
-           CAT 9 · ІНДІКСИ РИНКІВ
-           ================================================================== */
-        async function catIndices() {
-            const h = [], heat = [];
-            const list = [
-                { symbol: '^GSPC', name: 'S&P 500' },
-                { symbol: '^IXIC', name: 'NASDAQ' },
-                { symbol: '^DJI', name: 'Dow Jones' },
-                { symbol: '^GDAXI', name: 'DAX (DE)' },
-                { symbol: '^FTSE', name: 'FTSE 100 (UK)' },
-                { symbol: '^N225', name: 'Nikkei 225 (JP)' }
-            ];
-            const html = await yahooPool(list, (c, q) => quoteRow(c.name, q, null, 2, heat));
-            return { html: html || row('Статус', 'yahoo через проксі недоступний', 'val-danger'), heat };
-        }
-        /* ==================================================================
-           CAT 10 · ЗЕМЛЕТРУСИ — USGS (all_hour + 4.5_week)
+           CAT 8 · ЗЕМЛЕТРУСИ — USGS (all_hour + 4.5_week)
            ================================================================== */
         async function catQuakes() {
             const h = [], heat = [];
@@ -1147,7 +1109,7 @@
         }
 
         /* ==================================================================
-           CAT 11 · CRYPTO & MARKET — CoinGecko + Fear&Greed + Global
+           CAT 9 · CRYPTO & MARKET — CoinGecko + Fear&Greed + Global
            ================================================================== */
         const COIN_NAMES = { bitcoin: 'BTC', ethereum: 'ETH', solana: 'SOL', ripple: 'XRP', cardano: 'ADA', binancecoin: 'BNB', dogecoin: 'DOGE', 'the-open-network': 'TON', tron: 'TRX' };
         async function catCrypto() {
@@ -1211,7 +1173,7 @@
         }
 
         /* ==================================================================
-           CAT 12 · ВАЛЮТИ — Coinbase interbank + NBU офіційний курс
+           CAT 10 · ВАЛЮТИ — Coinbase interbank + NBU офіційний курс
            ================================================================== */
         async function catFx() {
             const h = [], heat = [];
@@ -1259,32 +1221,6 @@
             }
             if (!got) return { html: row('Статус', 'валютні джерела недоступні', 'val-danger'), heat: [] };
             return { html: h.join(''), heat };
-        }
-
-        /* ==================================================================
-           CAT 13 · ДЖЕРЕЛА / ПРОКСІ · СТАТУС (live health монітор)
-           ================================================================== */
-        async function catSources() {
-            const h = [];
-            h.push(row('Проксі-ланцюг', PROXIES.map(p => p.name).join(' → ')));
-            PROXIES.forEach(p => {
-                const s = proxyStats[p.name];
-                const st = s.ok === true ? 'ok' : (s.ok === false ? `fail x${s.fails}` : 'не тестоване');
-                const cls = s.ok === true ? 'val-safe' : (s.ok === false ? 'val-danger' : 'muted');
-                const act = p.name === activeProxy ? ' <span class="tag">active</span>' : '';
-                h.push(row(`proxy: ${p.name}`, `${st}${s.ms ? ' · ' + s.ms + 'ms' : ''}${s.last ? ' · ' + agoStr(s.last) : ''}${act}`, cls));
-            });
-            const names = Object.keys(srcStats).sort();
-            let okN = 0;
-            names.forEach(n => {
-                const s = srcStats[n];
-                if (s.ok) okN++;
-                const cls = s.ok ? 'val-safe' : 'val-danger';
-                const via = s.via === 'direct' ? '' : ` <span class="tag">${s.via}</span>`;
-                h.push(row(n, `${s.ok ? 'ok' : 'FAIL'} · ${s.ms}ms · ${agoStr(s.last)}${via}${!s.ok && s.err ? ' · ' + s.err : ''}`, cls));
-            });
-            h.unshift(row('Підсумок', `${okN}/${names.length} джерел онлайн`, okN === names.length ? 'val-safe' : 'val-watch'));
-            return { html: h.join(''), heat: [] };
         }
 
         /* ==================================================================
