@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>IBONIRIUM · Terrarium · EXP‑01 ∞</title>
+<title>IBONIRIUM · Terrarium · EXP‑01 · ∞</title>
 
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -20,49 +20,20 @@ canvas { position:fixed; inset:0; }
   font-family:monospace;
   color:#9affc2;
   font-size:12px;
-  line-height:1.5;
-  opacity:0.92;
-  text-shadow:0 0 6px rgba(0,0,0,0.9);
+  line-height:1.4;
+  opacity:0.9;
 }
 #panel {
   position:fixed;
   bottom:12px; right:12px;
-  max-width:380px;
-  max-height:52vh;
-  overflow-y:auto;
+  max-width:360px;
   font-family:monospace;
   font-size:12px;
   color:#c7ffd9;
-  line-height:1.5;
-  background:linear-gradient(to left,rgba(0,0,0,0.72),rgba(0,0,0,0.25));
-  padding:10px 14px;
-  border-left:1px solid rgba(150,255,190,0.35);
-}
-#link {
-  position:fixed;
-  top:12px; right:12px;
-  text-align:right;
-  font-family:monospace;
-  font-size:12px;
-  color:#c7ffd9;
-  line-height:1.55;
-  background:linear-gradient(to left,rgba(0,0,0,0.72),transparent);
+  line-height:1.45;
+  background:linear-gradient(to left,rgba(0,0,0,0.6),transparent);
   padding:10px 14px;
 }
-.dot { color:#666; }
-.dot.ok { color:#5affa0; }
-.dot.px { color:#ffcf60; }
-.dot.off { color:#ff6a6a; }
-#st-solar,#st-kp,#st-xray { font-weight:bold; }
-#journal {
-  margin-top:8px;
-  padding-top:8px;
-  border-top:1px solid rgba(150,255,190,0.3);
-  color:#8fe8b4;
-  font-size:11px;
-  line-height:1.6;
-}
-#journal b { color:#c7ffd9; }
 </style>
 </head>
 <body>
@@ -71,624 +42,214 @@ canvas { position:fixed; inset:0; }
 <canvas id="terrarium"></canvas>
 <canvas id="sensors"></canvas>
 
-<div id="link">
-<b>КАНАЛИ ДАНИХ · NOAA SWPC</b><br>
-<span class="dot" id="d-solar">●</span> SOLAR CYCLE · <span id="st-solar">…</span><br>
-<span class="dot" id="d-kp">●</span> KP INDEX · <span id="st-kp">…</span><br>
-<span class="dot" id="d-xray">●</span> X-RAY GOES · <span id="st-xray">…</span><br>
-<span id="st-sync">синхронізація…</span>
-</div>
-
 <div id="info">
-<b>IBONIRIUM · LAB TERRARIUM · EXP‑01 ∞</b><br>
-Фаза: <span id="phase">–</span> · Цикл: <span id="cyc">–</span><br>
-Дата: <span id="date">–</span> · <span id="clock">–</span><br>
-Годинник експерименту: <span id="uptime">–</span><br>
-День циклу: <span id="day">–</span><br>
-Solar SSN: <span id="ssn">–</span> · Прогноз: <span id="ssnp">–</span><br>
-Solar Factor: <span id="sf">–</span> · Energy: <span id="ge">–</span><br>
-Kp: <span id="kp">–</span> · X-Ray: <span id="xr">–</span><br>
-Рослин у полі: <span id="plants">–</span>
+<b>IBONIRIUM · LAB TERRARIUM · EXP‑01 · ENDLESS</b><br>
+Phase: <span id="phase">Growth ∞</span><br>
+Day: <span id="day">–</span><br>
+Solar SSN: <span id="ssn">–</span><br>
+Solar Factor: <span id="sf">–</span><br>
+Growth Energy: <span id="ge">–</span><br>
+Total Growth: <span id="tg">0.0</span><br>
+Target: ∞ · без кінця
 </div>
 
 <div id="panel">
-<b>СТАН ЕКСПЕРИМЕНТУ · РЕЖИМ ∞</b><br>
-Це живий лабораторний тераріум. Симуляція безкінечна: ріст трави й квітів безперервно реагує на реальні сонячні дані NOAA — сонячний потік SSN, геомагнітний Kp-індекс та рентгенівський потік GOES.<br><br>
-<b>Річний ритм кожного циклу:</b><br>
-• 01.01 — старт нового циклу, нові початкові умови<br>
-• 01.01–12.12 — фаза РОСТ, накопичення біомаси<br>
-• 13.12 — ФІКСАЦІЯ: стан поля фіксується як результат<br>
-• 14.12–31.12 — СПОЧИН: поле відпочиває під снігом<br><br>
-Годинник експерименту рахує безперервно й ніколи не зупиняється. Клік по полю — посадити насіння. При магнітних бурях (Kp ≥ 4) над полем спалахує аврора.
-<div id="journal"><b>ЖУРНАЛ ПОДІЙ</b><br></div>
+<b>СТАН ЕКСПЕРИМЕНТУ</b><br>
+Це живий лабораторний тераріум. Система росту трави й квітів безперервно реагує на реальні сонячні дані NOAA. Щодня сонячна активність змінює швидкість росту, густину поля та структуру рослин.<br><br>
+Експеримент <b>безкінечний</b>. 13 грудня більше не є фіналом: ріст не зупиняється, поле не фіксується й не перезапускається. Кожен день додає новий приріст на основі реальних даних NOAA, річний цикл (365 днів) проходить знову і знову, а лічильник Total Growth рахує накопичену енергію росту безперервно. Квіти після цвітіння сіють нові паростки — тераріум живе вічно.
 </div>
 
 <script>
-/* ============================================================
-   IBONIRIUM · LAB TERRARIUM · EXP-01 · INFINITE MODE
-   Нескінченна симуляція: цикли РОСТ → ФІКСАЦІЯ → СПОЧИН →
-   новий цикл. Годинник рахує безперервно.
-   Канали даних: NOAA SWPC (SSN, Kp, X-Ray) + проксі-ланцюг.
-   ============================================================ */
-
 /* ===== CANVAS ===== */
 const starCanvas = document.getElementById('stars');
 const tCanvas = document.getElementById('terrarium');
-const sCanvas = document.getElementById('sensors');
 const sctx = starCanvas.getContext('2d');
 const tctx = tCanvas.getContext('2d');
-const scx = sCanvas.getContext('2d');
+const sensorCanvas = document.getElementById('sensors');
+const scx = sensorCanvas.getContext('2d');
 
 function resize(){
-  starCanvas.width = tCanvas.width = sCanvas.width = innerWidth;
+  starCanvas.width = tCanvas.width = sensorCanvas.width = innerWidth;
   starCanvas.height = tCanvas.height = innerHeight;
-  sCanvas.height = 140;
+  sensorCanvas.height = 140;
 }
 addEventListener('resize', resize); resize();
 
-/* ===== SEEDED RNG (нові початкові умови кожного циклу) ===== */
-function mulberry32(seed){
-  return function(){
-    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
-    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
-
-/* ===== SIMPLE NOISE ===== */
-function noise(x,y){
-  const s = Math.sin(x*12.9898 + y*78.233) * 43758.5453;
-  return s - Math.floor(s);
-}
-
-/* ===== HELPERS ===== */
-function pad2(n){ return n<10 ? '0'+n : ''+n; }
-function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
-function dateStr(d){ return pad2(d.getDate())+'.'+pad2(d.getMonth()+1)+'.'+d.getFullYear(); }
-function timeStr(d){ return pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds()); }
-function hmStr(d){ return pad2(d.getDate())+'.'+pad2(d.getMonth()+1)+' '+pad2(d.getHours())+':'+pad2(d.getMinutes()); }
-
-/* ===== EXPERIMENT TIMELINE (безкінечний календар) ===== */
-const EXP_START = new Date(2026, 0, 1, 0, 0, 0);   // старт експерименту
-const FIX_MONTH = 11, FIX_DAY = 13;                 // фіксація: 13 грудня щороку
-
-function cycleInfo(now){
-  let year = now.getFullYear();
-  let start = new Date(year, 0, 1);
-  if(now < start){ year -= 1; start = new Date(year, 0, 1); }
-  const num = year - 2025;                          // 2026 → цикл 1, 2027 → цикл 2, ...
-  const fixStart  = new Date(year, FIX_MONTH, FIX_DAY, 0, 0, 0);
-  const dormStart = new Date(year, FIX_MONTH, FIX_DAY+1, 0, 0, 0);
-  const yearEnd   = new Date(year, FIX_MONTH, 31, 23, 59, 59, 999);
-  let phase, t;
-  if(now < fixStart){ phase = 'РОСТ';     t = (now - start) / (fixStart - start); }
-  else if(now < dormStart){ phase = 'ФІКСАЦІЯ'; t = 1; }
-  else { phase = 'СПОЧИН'; t = 1; }
-  const yearProg = (now - start) / (yearEnd - start);
-  return { num, year, start, fixStart, phase, t: clamp(t,0,1), yearProg: clamp(yearProg,0,1) };
-}
-
-/* ===== ENV STATE ===== */
-let solarSSN = 65, ssnTag = '(сим.)', predSSN = 65;
-let solarFactor = 1.14;
-let kpIndex = 0.33, kpTag = '';
-let xrayFlux = 5.5e-7, flareCls = 'B5.5';
-let growthEnergy = 1.2;
-let stormActive = false, flareEp = false;
-let lastCycleNum = 0, lastPhase = '';
-
-/* ===== SEASON TABLE (колір + сила росту за місяцями) ===== */
-const SEASON = [
-  {c:'154,205,160', f:0.55},
-  {c:'130,215,150', f:0.70},
-  {c:'110,230,140', f:1.00},
-  {c:'95,225,125',  f:1.15},
-  {c:'80,220,115',  f:1.25},
-  {c:'70,215,110',  f:1.30},
-  {c:'75,210,110',  f:1.25},
-  {c:'90,205,110',  f:1.15},
-  {c:'120,200,105', f:1.00},
-  {c:'150,195,100', f:0.85},
-  {c:'170,190,95',  f:0.70},
-  {c:'150,180,120', f:0.55}
-];
-
-/* ===== FIELD (генерується заново кожен цикл) ===== */
-let grassBlades = [], flowers = [], plantedGrass = [], plantedFlowers = [];
-
-function genField(cycleNum){
-  const rng = mulberry32(cycleNum * 7919 + 13);
-  grassBlades = Array.from({length:900}, () => ({
-    x: rng(),
-    h: 0.3 + rng()*0.7,
-    phase: rng()*Math.PI*2
-  }));
-  flowers = Array.from({length:40}, () => ({
-    x: rng(),
-    max: 3 + Math.floor(rng()*3),
-    stage: 0
-  }));
-  plantedGrass = [];
-  plantedFlowers = [];
-}
-const CY = cycleInfo(new Date());
-genField(CY.num);
-lastCycleNum = CY.num;
-lastPhase = CY.phase;
-
 /* ===== STAR FIELD ===== */
-const stars = Array.from({length:240}, () => ({x:Math.random(), y:Math.random(), z:Math.random()}));
-function drawStars(nightBoost){
+const stars = Array.from({length:240},()=>({x:Math.random(),y:Math.random(),z:Math.random()}));
+function drawStars(){
   sctx.clearRect(0,0,starCanvas.width,starCanvas.height);
-  stars.forEach(st => {
-    st.y += 0.00025*(1+st.z);
-    if(st.y > 1) st.y = 0;
-    sctx.globalAlpha = (0.25 + st.z*0.55) * nightBoost;
-    sctx.fillStyle = '#fff';
+  stars.forEach(st=>{
+    st.y+=0.00025*(1+st.z);
+    if(st.y>1) st.y=0;
+    sctx.globalAlpha=0.3+st.z*0.6;
+    sctx.fillStyle="#fff";
     sctx.beginPath();
     sctx.arc(st.x*starCanvas.width, st.y*starCanvas.height, st.z*1.4, 0, Math.PI*2);
     sctx.fill();
   });
-  sctx.globalAlpha = 1;
+  sctx.globalAlpha=1;
 }
 
-/* ===== FIREFLIES (вночі) ===== */
-const flies = Array.from({length:55}, () => ({
-  x: Math.random(), y: 0.3 + Math.random()*0.45,
-  vx: (Math.random()-0.5)*0.0007, vy: (Math.random()-0.5)*0.0005,
-  ph: Math.random()*Math.PI*2
+/* ===== SIMPLE NOISE ===== */
+function noise(x,y){
+  return Math.sin(x*12.989+y*78.233)*43758.5453%1;
+}
+
+/* ===== ENV DATA ===== */
+let solarFactor = 1;
+let solarSSN = 0;
+let growthEnergy = 0;
+let totalGrowth = 0; /* накопичена енергія росту: рахує безкінечно */
+
+/* ===== GRASS FIELD ===== */
+const grassBlades = Array.from({length:900},()=>({
+  x:Math.random(),
+  h:0.3+Math.random()*0.7,
+  phase:Math.random()*Math.PI*2
 }));
-function drawFireflies(now, nightA){
-  if(nightA < 0.25) return;
-  flies.forEach(f => {
-    f.x += f.vx; f.y += f.vy;
-    if(f.x<0||f.x>1) f.vx *= -1;
-    if(f.y<0.25||f.y>0.8) f.vy *= -1;
-    const bl = 0.35 + 0.65*Math.abs(Math.sin(now*0.0012 + f.ph));
-    tctx.globalAlpha = bl * nightA * 0.9;
-    tctx.fillStyle = 'rgba(225,255,150,0.95)';
-    tctx.beginPath();
-    tctx.arc(f.x*tCanvas.width, f.y*tCanvas.height, 1.6, 0, Math.PI*2);
-    tctx.fill();
-    tctx.globalAlpha = bl * nightA * 0.25;
-    tctx.beginPath();
-    tctx.arc(f.x*tCanvas.width, f.y*tCanvas.height, 5, 0, Math.PI*2);
-    tctx.fill();
-  });
-  tctx.globalAlpha = 1;
-}
 
-/* ===== SNOW (фаза СПОЧИН) ===== */
-const snow = Array.from({length:150}, () => ({x:Math.random(), y:Math.random(), z:0.4+Math.random()*0.6}));
-function drawSnow(){
-  snow.forEach(fl => {
-    fl.y += 0.0018*fl.z;
-    if(fl.y > 1){ fl.y = 0; fl.x = Math.random(); }
-    const drift = Math.sin(fl.y*14 + fl.z*9)*0.012;
-    tctx.globalAlpha = 0.25 + fl.z*0.5;
-    tctx.fillStyle = '#dfe9ff';
-    tctx.beginPath();
-    tctx.arc((fl.x+drift)*tCanvas.width, fl.y*tCanvas.height, fl.z*1.8, 0, Math.PI*2);
-    tctx.fill();
-  });
-  tctx.globalAlpha = 1;
-}
-
-/* ===== GRASS ===== */
-function drawGrass(now, cyc, month, wind){
-  const S = SEASON[month];
-  let col, hf, base = tCanvas.height*0.75;
-  if(cyc.phase === 'СПОЧИН'){ col = '170,160,130'; hf = 0.22; }
-  else if(cyc.phase === 'ФІКСАЦІЯ'){ col = '218,198,120'; hf = 1; }
-  else { col = S.c; hf = 1; }
-  const tBoost = 0.25 + 0.75*cyc.t;
-  grassBlades.forEach(g => {
+function drawGrass(){
+  grassBlades.forEach(g=>{
     const x = g.x * tCanvas.width;
-    const by = base + noise(g.x*100, month)*40;
-    const sway = Math.sin(now*0.001 + g.phase) * (3 + wind*9);
-    const height = g.h * 120 * solarFactor * tBoost * S.f * hf;
-    tctx.strokeStyle = 'rgba(' + col + ',0.6)';
+    const base = tCanvas.height*0.75 + noise(g.x,0)*40;
+    const sway = Math.sin(Date.now()*0.001+g.phase)*6;
+    const height = g.h * 120 * solarFactor;
+    tctx.strokeStyle = `rgba(90,220,140,0.6)`;
     tctx.lineWidth = 1;
     tctx.beginPath();
-    tctx.moveTo(x, by);
-    tctx.quadraticCurveTo(x + sway, by - height*0.5, x + sway*0.4, by - height);
-    tctx.stroke();
-  });
-  plantedGrass.forEach(g => {
-    const x = g.x * tCanvas.width;
-    const by = base + noise(g.x*100, month)*40;
-    const sway = Math.sin(now*0.001 + g.phase) * (3 + wind*9);
-    const height = g.h * 120 * solarFactor * tBoost * S.f * hf;
-    tctx.strokeStyle = 'rgba(' + col + ',0.85)';
-    tctx.lineWidth = 1.4;
-    tctx.beginPath();
-    tctx.moveTo(x, by);
-    tctx.quadraticCurveTo(x + sway, by - height*0.5, x + sway*0.4, by - height);
+    tctx.moveTo(x, base);
+    tctx.quadraticCurveTo(x+sway, base-height*0.5, x, base-height);
     tctx.stroke();
   });
 }
 
-/* ===== FLOWERS ===== */
-function flowerColor(cyc, part){
-  if(cyc.phase === 'СПОЧИН') return part==='stem' ? 'rgba(165,145,110,0.45)' : null;
-  if(cyc.phase === 'ФІКСАЦІЯ') return part==='stem' ? 'rgba(255,220,140,0.9)' : 'rgba(255,235,170,0.95)';
-  return part==='stem' ? 'rgba(255,150,200,0.8)' : 'rgba(255,200,230,0.85)';
-}
-function drawFlowerSet(list, cyc){
-  const base = tCanvas.height*0.75;
-  list.forEach(f => {
-    const stage = clamp(cyc.t * f.max * (0.7 + solarFactor*0.35), 0, f.max);
-    let len = 40, angle = -Math.PI/2;
-    let x = f.x * tCanvas.width, y = base;
-    tctx.strokeStyle = flowerColor(cyc,'stem');
-    tctx.lineWidth = 1;
-    for(let i=0; i<Math.floor(stage); i++){
-      const nx = x + Math.cos(angle)*len;
-      const ny = y + Math.sin(angle)*len;
+/* ===== FLOWERS (L‑SYSTEM) ===== */
+class Flower{
+  constructor(x){
+    this.x=x;
+    this.stage=0;
+    this.max=3+Math.floor(Math.random()*3);
+    this.bloomedAt=null;
+    this.reseedAfter=60+Math.random()*120; /* секунд цвітіння до нового посіву */
+  }
+  grow(){
+    if(this.stage<this.max){
+      this.stage+=0.002*solarFactor;
+      if(this.stage>=this.max) this.bloomedAt=Date.now();
+    }else if(this.bloomedAt && Date.now()-this.bloomedAt>this.reseedAfter*1000){
+      /* безкінечний цикл: відцвіла рослина сіє нову в новому місці */
+      this.x=Math.random()*tCanvas.width;
+      this.stage=0;
+      this.max=3+Math.floor(Math.random()*3);
+      this.bloomedAt=null;
+      this.reseedAfter=60+Math.random()*120;
+    }
+  }
+  draw(){
+    const base=tCanvas.height*0.75;
+    let len=40;
+    let angle=-Math.PI/2;
+    let x=this.x;
+    let y=base;
+    tctx.strokeStyle="rgba(255,150,200,0.8)";
+    for(let i=0;i<Math.floor(this.stage);i++){
+      const nx=x+Math.cos(angle)*len;
+      const ny=y+Math.sin(angle)*len;
       tctx.beginPath(); tctx.moveTo(x,y); tctx.lineTo(nx,ny); tctx.stroke();
-      angle += (noise(i, f.x*50) - 0.5)*0.8;
-      x = nx; y = ny; len *= 0.7;
+      angle+= (noise(i,this.x)-0.5)*0.8;
+      x=nx; y=ny; len*=0.7;
     }
-    const petal = flowerColor(cyc,'petal');
-    if(petal && stage >= f.max){
-      tctx.fillStyle = petal;
-      tctx.beginPath(); tctx.arc(x, y, 5, 0, Math.PI*2); tctx.fill();
+    if(this.stage>=this.max){
+      tctx.fillStyle="rgba(255,200,230,0.8)";
+      tctx.beginPath(); tctx.arc(x,y,5,0,Math.PI*2); tctx.fill();
     }
-  });
-}
-
-/* ===== DAY / NIGHT + SUN GLOW ===== */
-function daylightLevel(now){
-  const h = now.getHours() + now.getMinutes()/60;
-  return (h >= 6 && h <= 18) ? Math.max(0, Math.sin((h-6)/12*Math.PI)) : 0;
-}
-function drawSunGlow(now, daylight){
-  if(daylight <= 0) return;
-  const h = now.getHours() + now.getMinutes()/60;
-  const px = ((h-6)/12) * tCanvas.width;
-  const py = tCanvas.height*0.38 - daylight*tCanvas.height*0.22;
-  const r = 90 + daylight*70;
-  const g = tctx.createRadialGradient(px,py,0, px,py,r);
-  g.addColorStop(0, 'rgba(255,236,170,'+(0.30*daylight)+')');
-  g.addColorStop(1, 'rgba(255,236,170,0)');
-  tctx.fillStyle = g;
-  tctx.beginPath(); tctx.arc(px,py,r,0,Math.PI*2); tctx.fill();
-}
-
-/* ===== AURORA (магнітна буря, Kp ≥ 4) ===== */
-function auroraAlpha(){ return clamp((kpIndex - 3.5)*0.12, 0, 0.4); }
-function drawAurora(now){
-  const a = auroraAlpha();
-  if(a <= 0) return;
-  for(let k=0; k<3; k++){
-    tctx.beginPath();
-    const y0 = tCanvas.height*0.16 + k*36;
-    for(let x=0; x<=tCanvas.width; x+=24){
-      const y = y0 + Math.sin(x*0.006 + now*0.0004 + k*2)*26 + Math.sin(x*0.0025 - now*0.0002)*18;
-      x===0 ? tctx.moveTo(x,y) : tctx.lineTo(x,y);
-    }
-    tctx.strokeStyle = k===1 ? 'rgba(190,120,255,'+(a*0.55)+')' : 'rgba(120,255,190,'+a+')';
-    tctx.lineWidth = 26 - k*6;
-    tctx.stroke();
   }
 }
 
-/* ===== SENSORS PANEL ===== */
-const MOON_NAMES = [
-  [0.03,'Новик'],[0.22,'Молодик'],[0.28,'Перша чверть'],[0.47,'Зростаючий місяць'],
-  [0.53,'Повня'],[0.72,'Спадний місяць'],[0.78,'Остання чверть'],[0.97,'Спадний серп'],[1.01,'Новик']
-];
-function moonPhase(now){
-  const ref = Date.UTC(2000,0,6,18,14,0);
-  const per = 29.53058867*86400000;
-  let p = ((now.getTime()-ref) % per) / per;
-  if(p < 0) p += 1;
-  return p;
+const flowers = Array.from({length:40},()=>new Flower(Math.random()*tCanvas.width));
+
+/* ===== NOAA SOLAR API ===== */
+async function updateSolar(){
+  try{
+    const r = await fetch('https://services.swpc.noaa.gov/json/solar-cycle/predicted-solar-cycle.json');
+    const d = await r.json();
+    const l = d[d.length-1];
+    solarSSN = l.predicted_ssn;
+    solarFactor = Math.min(3,0.6+solarSSN/120);
+    growthEnergy = solarFactor * (0.8+Math.random()*0.2);
+    document.getElementById('ssn').textContent = solarSSN.toFixed(1);
+    document.getElementById('sf').textContent = solarFactor.toFixed(2);
+    document.getElementById('ge').textContent = growthEnergy.toFixed(2);
+  }catch(e){ solarFactor=1; }
 }
-function moonName(p){
-  for(const [lim,name] of MOON_NAMES) if(p < lim) return name;
-  return 'Новик';
-}
-function drawSensors(now, cyc, daylight){
-  scx.clearRect(0,0,sCanvas.width,sCanvas.height);
-  const baseY = 108;
-  scx.font = '11px monospace';
+updateSolar(); setInterval(updateSolar,1800000);
+
+/* ===== SENSORS ===== */
+function drawSensors(){
+  scx.clearRect(0,0,sensorCanvas.width,sensorCanvas.height);
+  const baseY = 110;
 
   // ground line
-  scx.strokeStyle = 'rgba(120,255,180,0.25)';
-  scx.beginPath(); scx.moveTo(0,baseY); scx.lineTo(sCanvas.width,baseY); scx.stroke();
+  scx.strokeStyle='rgba(120,255,180,0.25)';
+  scx.beginPath(); scx.moveTo(0,baseY); scx.lineTo(sensorCanvas.width,baseY); scx.stroke();
 
-  // sun / moon
-  if(daylight > 0.2){
-    const pulse = flareCls[0]==='M'||flareCls[0]==='X' ? 3+Math.sin(now*0.006)*2 : 0;
-    scx.fillStyle = 'rgba(255,200,120,0.85)';
-    scx.beginPath();
-    scx.arc(80, baseY-40, 9+solarFactor*3+pulse, 0, Math.PI*2);
-    scx.fill();
-    scx.fillStyle='rgba(255,220,160,0.9)';
-    scx.fillText('сонце · '+flareCls, 48, baseY+20);
-  } else {
-    const p = moonPhase(now);
-    const ill = (1 - Math.cos(2*Math.PI*p))/2;
-    scx.fillStyle = 'rgba(225,232,255,0.9)';
-    scx.beginPath(); scx.arc(80, baseY-40, 11, 0, Math.PI*2); scx.fill();
-    scx.fillStyle = 'rgba(5,8,18,0.9)';
-    scx.beginPath(); scx.arc(80 - 22*Math.sin(Math.PI*p), baseY-40, 11, 0, Math.PI*2); scx.fill();
-    scx.fillStyle='rgba(190,205,255,0.9)';
-    scx.fillText('місяць · '+moonName(p)+' '+Math.round(ill*100)+'%', 20, baseY+20);
-  }
+  // solar sensor
+  scx.fillStyle='rgba(255,200,120,0.8)';
+  scx.beginPath();
+  scx.arc(80, baseY-40, 10+solarFactor*3, 0, Math.PI*2);
+  scx.fill();
+  scx.fillText('☀ сонце', 50, baseY+20);
 
   // growth meter
   scx.strokeStyle='rgba(120,220,160,0.8)';
-  scx.lineWidth = 3;
   scx.beginPath();
-  scx.moveTo(170, baseY);
-  scx.lineTo(170, baseY - growthEnergy*25);
+  scx.moveTo(160, baseY);
+  scx.lineTo(160, baseY-growthEnergy*25);
   scx.stroke();
-  scx.lineWidth = 1;
-  scx.fillStyle='rgba(150,235,180,0.9)';
-  scx.fillText('ріст '+growthEnergy.toFixed(2), 145, baseY+20);
+  scx.fillText('🌱 ріст', 140, baseY+20);
 
-  // cycle ring (безкінечний: оберт щороку)
-  const ringCol = cyc.phase==='РОСТ' ? 'rgba(180,180,255,0.75)' :
-                  cyc.phase==='ФІКСАЦІЯ' ? 'rgba(255,215,130,0.9)' : 'rgba(150,190,255,0.6)';
-  scx.strokeStyle = ringCol;
-  scx.lineWidth = 2.5;
-  scx.beginPath();
-  scx.arc(280, baseY-14, 26, -Math.PI/2, -Math.PI/2 + cyc.yearProg*Math.PI*2);
-  scx.stroke();
-  scx.lineWidth = 1;
-  scx.fillStyle = ringCol;
-  scx.fillText('цикл '+cyc.num, 258, baseY+8);
-  scx.fillStyle='rgba(150,180,220,0.9)';
-  scx.fillText(Math.round(cyc.yearProg*100)+'% року', 252, baseY+20);
-
-  // Kp meter (геомагнітна активність 0..9)
-  const kw = 90*(clamp(kpIndex,0,9)/9);
-  const kc = kpIndex>=5 ? 'rgba(255,110,110,0.9)' : kpIndex>=4 ? 'rgba(255,200,110,0.9)' : 'rgba(120,255,180,0.8)';
-  scx.fillStyle='rgba(120,255,180,0.18)';
-  scx.fillRect(370, baseY-18, 90, 5);
-  scx.fillStyle=kc;
-  scx.fillRect(370, baseY-18, kw, 5);
-  scx.fillText('Kp '+kpIndex.toFixed(2)+(stormActive?' БУРЯ':''), 366, baseY+20);
-}
-
-/* ===== NOAA FEEDS + PROXY CHAIN ===== */
-const PROXIES = [
-  u => u,
-  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
-  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
-  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
-];
-async function fetchJSON(url){
-  for(let i=0; i<PROXIES.length; i++){
-    try{
-      const ctrl = new AbortController();
-      const to = setTimeout(() => ctrl.abort(), 12000);
-      const r = await fetch(PROXIES[i](url), {signal: ctrl.signal});
-      clearTimeout(to);
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      const j = await r.json();
-      if(!Array.isArray(j) || j.length===0) throw new Error('bad payload');
-      return {data: j, source: i===0 ? 'DIRECT' : 'PROXY-'+i};
-    }catch(e){ /* спроба через наступний проксі */ }
-  }
-  throw new Error('усі канали недоступні');
-}
-
-const FEEDS = {
-  solar: {url:'https://services.swpc.noaa.gov/json/solar-cycle/predicted-solar-cycle.json', status:'…', source:'—', lastOk:null, nextAt:0, iv:30*60000},
-  kp:    {url:'https://services.swpc.noaa.gov/json/planetary_k_index_1m.json',              status:'…', source:'—', lastOk:null, nextAt:0, iv:5*60000},
-  xray:  {url:'https://services.swpc.noaa.gov/json/goes/primary/xrays-1-day.json',          status:'…', source:'—', lastOk:null, nextAt:0, iv:5*60000}
-};
-
-function updateFactor(){
-  solarFactor = Math.min(3, 0.6 + solarSSN/120);
-  const doy = Math.floor((Date.now() - new Date(new Date().getFullYear(),0,1))/86400000);
-  growthEnergy = solarFactor * (0.85 + 0.15*Math.sin(doy/27*Math.PI*2));
-}
-
-function flareClass(f){
-  if(f >= 1e-4) return 'X'+(f/1e-4).toFixed(1);
-  if(f >= 1e-5) return 'M'+(f/1e-5).toFixed(1);
-  if(f >= 1e-6) return 'C'+(f/1e-6).toFixed(1);
-  if(f >= 1e-7) return 'B'+(f/1e-7).toFixed(1);
-  return 'A'+(f/1e-8).toFixed(1);
-}
-
-function log(msg){
-  const j = document.getElementById('journal');
-  const line = document.createElement('div');
-  line.textContent = '['+hmStr(new Date())+'] '+msg;
-  j.insertBefore(line, j.children[1] || null);
-  while(j.children.length > 8) j.removeChild(j.lastChild);
-}
-
-async function runFeed(name){
-  const f = FEEDS[name];
-  f.nextAt = Date.now() + f.iv;
-  try{
-    const {data, source} = await fetchJSON(f.url);
-    f.source = source; f.lastOk = new Date();
-    f.status = source === 'DIRECT' ? 'DIRECT' : 'PROXY';
-    if(name === 'solar'){
-      const ym = new Date().getFullYear()+'-'+pad2(new Date().getMonth()+1);
-      const e = data.find(x => x['time-tag'] === ym) || data[data.length-1];
-      predSSN = e.predicted_ssn;
-      solarSSN = predSSN; ssnTag = '(прогноз)';
-      updateFactor();
-      log('SYNC · NOAA '+source+' · прогноз SSN '+predSSN.toFixed(1));
-      // уточнення спостереженнями (окремий тихий канал)
-      try{
-        const ob = await fetchJSON('https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json');
-        const last = ob.data[ob.data.length-1];
-        if(last && last.ssn > 0){
-          solarSSN = last.ssn; ssnTag = '(спостереж. '+last['time-tag']+')';
-          updateFactor();
-          log('OBS · SSN уточнено: '+last.ssn.toFixed(1)+' · F10.7 '+(typeof last['f10.7']==='number' ? last['f10.7'].toFixed(1) : 'н/д'));
-        }
-      }catch(e2){}
-    }
-    if(name === 'kp'){
-      const e = data[data.length-1];
-      const v = e.estimated_kp != null ? e.estimated_kp : e.kp_index;
-      if(v != null){
-        kpIndex = v; kpTag = '· NOAA '+f.source;
-        if(kpIndex >= 4 && !stormActive){ stormActive = true; log('МАГНІТНА БУРЯ · Kp '+kpIndex.toFixed(1)+' · аврора активна'); }
-        if(kpIndex < 4 && stormActive){ stormActive = false; log('Буря завершена · Kp '+kpIndex.toFixed(1)+' · поле спокійне'); }
-      }
-    }
-    if(name === 'xray'){
-      const arr = data.filter(x => x.energy === '0.1-0.8nm');
-      const e = arr[arr.length-1] || data[data.length-1];
-      if(e && e.flux){
-        xrayFlux = e.flux;
-        const cls = flareClass(xrayFlux);
-        if(cls[0]==='M' || cls[0]==='X'){
-          if(!flareEp){ flareEp = true; log('СОЛЯРНИЙ СПАЛАХ · клас '+cls+' · енергетичний імпульс'); }
-        } else flareEp = false;
-        flareCls = cls;
-      }
-    }
-  }catch(err){
-    f.status = 'OFFLINE';
-    if(name === 'solar' && !f.lastOk){
-      // автономний режим: м'яка симуляція сонячної активності
-      const doy = Math.floor((Date.now()-new Date(new Date().getFullYear(),0,1))/86400000);
-      solarSSN = 65 + 25*Math.sin(doy/27*Math.PI*2);
-      ssnTag = '(автономно)'; updateFactor();
-      log('КАНАЛ SOLAR OFFLINE · перехід в автономний режим');
-    }
-  }
-  renderLink();
-}
-
-function renderLink(){
-  const map = {solar:['d-solar','st-solar'], kp:['d-kp','st-kp'], xray:['d-xray','st-xray']};
-  for(const k in map){
-    const f = FEEDS[k];
-    const dot = document.getElementById(map[k][0]);
-    const st = document.getElementById(map[k][1]);
-    st.textContent = f.status + (f.lastOk ? ' · '+timeStr(f.lastOk) : '');
-    dot.className = 'dot ' + (f.status==='DIRECT' ? 'ok' : f.status==='PROXY' ? 'px' : f.status==='OFFLINE' ? 'off' : '');
-  }
-  const nexts = Object.values(FEEDS).map(f => f.nextAt).filter(t => t>Date.now());
-  const lastOks = Object.values(FEEDS).map(f => f.lastOk).filter(Boolean);
-  if(lastOks.length){
-    const latest = new Date(Math.max(...lastOks));
-    let s = 'останній синх '+timeStr(latest);
-    if(nexts.length) s += ' · наступний через '+Math.ceil((Math.min(...nexts)-Date.now())/1000)+'с';
-    document.getElementById('st-sync').textContent = s;
-  }
-}
-
-/* перший запуск каналів */
-runFeed('solar'); runFeed('kp'); runFeed('xray');
-setInterval(() => {
-  const now = Date.now();
-  for(const k in FEEDS) if(now >= FEEDS[k].nextAt) runFeed(k);
-  renderLink();
-}, 1000);
-
-/* ===== UI INFO PANEL ===== */
-function updateUI(now, cyc){
-  document.getElementById('phase').textContent = cyc.phase;
-  document.getElementById('cyc').textContent = cyc.num+' (старт 01.01.'+cyc.year+')';
-  document.getElementById('date').textContent = dateStr(now);
-  document.getElementById('clock').textContent = timeStr(now);
-  const up = now - EXP_START;
-  const upDays = Math.max(0, Math.floor(up/86400000));
-  const r = Math.max(0, up % 86400000);
-  const hh = Math.floor(r/3600000), mm = Math.floor(r%3600000/60000), ss = Math.floor(r%60000/1000);
-  document.getElementById('uptime').textContent = upDays+' д '+pad2(hh)+':'+pad2(mm)+':'+pad2(ss)+' ∞';
-  const dayOfCycle = Math.max(1, Math.floor((now-cyc.start)/86400000)+1);
-  document.getElementById('day').textContent = dayOfCycle+' / 365';
-  document.getElementById('ssn').textContent = solarSSN.toFixed(1)+' '+ssnTag;
-  document.getElementById('ssnp').textContent = predSSN.toFixed(1);
-  document.getElementById('sf').textContent = solarFactor.toFixed(2);
-  document.getElementById('ge').textContent = growthEnergy.toFixed(2);
-  document.getElementById('kp').textContent = kpIndex.toFixed(2)+' '+kpTag;
-  document.getElementById('xr').textContent = flareCls+' · '+xrayFlux.toExponential(2)+' W/m2';
-  document.getElementById('plants').textContent = (grassBlades.length + plantedGrass.length) + ' трав · ' + (flowers.length + plantedFlowers.length) + ' квітів';
-}
-
-/* ===== ЦИКЛИ: детект зміни циклу та фаз ===== */
-function checkCycle(now, cyc){
-  if(cyc.num !== lastCycleNum){
-    genField(cyc.num);
-    lastCycleNum = cyc.num;
-    log('ЦИКЛ '+cyc.num+' · СТАРТ · нові початкові умови · поле перегенеровано');
-  }
-  if(cyc.phase !== lastPhase){
-    if(cyc.phase === 'ФІКСАЦІЯ') log('ЦИКЛ '+cyc.num+' · 13 ГРУДНЯ · РЕЗУЛЬТАТ ЗАФІКСОВАНО');
-    if(cyc.phase === 'СПОЧИН')  log('СПОЧИН · цикл '+cyc.num+' завершено · поле під снігом');
-    lastPhase = cyc.phase;
-  }
-}
-
-/* ===== КЛІК — ПОСАДИТИ НАСІННЯ ===== */
-let lastPlant = 0;
-addEventListener('click', e => {
-  if(e.target.closest('#panel') || e.target.closest('#info') || e.target.closest('#link')) return;
-  const y = e.clientY, h = innerHeight;
-  if(y < h*0.35 || y > h*0.85) return;
-  if(Date.now() - lastPlant < 1500) return;
-  lastPlant = Date.now();
-  const xn = e.clientX / innerWidth;
-  for(let i=0; i<6; i++){
-    plantedGrass.push({x: clamp(xn + (Math.random()-0.5)*0.03, 0, 1), h: 0.35+Math.random()*0.6, phase: Math.random()*Math.PI*2});
-  }
-  const flowerAdded = Math.random() < 0.6;
-  if(flowerAdded) plantedFlowers.push({x: clamp(xn + (Math.random()-0.5)*0.02, 0, 1), max: 3+Math.floor(Math.random()*3), stage: 0});
-  log('НАСІННЯ ПОСАДЖЕНО · +6 трав' + (flowerAdded ? ' +1 квітка' : ''));
-});
-
-/* ===== MAIN LOOP (безкінечно) ===== */
-function loop(){
+  // time sensor: безкінечний річний цикл — одна обертка = 365 днів, потім цикл починається знову
   const now = new Date();
-  const cyc = cycleInfo(now);
-  const month = now.getMonth();
-  const daylight = daylightLevel(now);
-  const nightA = clamp(0.55*(1-daylight), 0, 0.55);
-  const wind = clamp(0.25 + 0.5*Math.abs(Math.sin(now*0.00007)) + kpIndex*0.08 + ((flareCls[0]==='M'||flareCls[0]==='X')?0.35:0), 0, 1.5);
+  const days = Math.floor((now-START_DATE)/(1000*60*60*24));
+  const t = (((days % CYCLE_DAYS) + CYCLE_DAYS) % CYCLE_DAYS) / CYCLE_DAYS;
+  scx.strokeStyle='rgba(180,180,255,0.7)';
+  scx.beginPath();
+  scx.arc(260, baseY, 30, -Math.PI/2, -Math.PI/2 + t*Math.PI*2);
+  scx.stroke();
+  scx.fillText('⏳ цикл ∞', 235, baseY+20);
+}
 
-  checkCycle(now, cyc);
+/* ===== LOOP (безкінечний: дати зупинки більше немає) ===== */
+const START_DATE = new Date('2026-01-01');
+const CYCLE_DAYS = 365;
+let lastTick = Date.now();
 
-  drawStars(0.55 + nightA*0.8);
+function updateDay(){
+  const now = new Date();
+  const day = Math.floor((now-START_DATE)/(1000*60*60*24));
+  document.getElementById('day').textContent = day>=0?day:0;
+  document.getElementById('phase').textContent = 'Growth ∞';
+}
+setInterval(updateDay,60000);
+updateDay();
+
+function loop(){
+  drawStars();
+  drawSensors();
+
+  const nowTs = Date.now();
+  const dt = Math.min(0.1,(nowTs-lastTick)/1000);
+  lastTick = nowTs;
+  totalGrowth += growthEnergy*dt; /* рахуємо далі — безкінечно */
+  document.getElementById('tg').textContent = totalGrowth.toFixed(1);
 
   tctx.clearRect(0,0,tCanvas.width,tCanvas.height);
-  drawSunGlow(now, daylight);
-  drawAurora(now);
-  drawGrass(now, cyc, month, wind);
-  drawFlowerSet(flowers, cyc);
-  drawFlowerSet(plantedFlowers, cyc);
-  if(cyc.phase === 'ФІКСАЦІЯ'){
-    const a = 0.10 + 0.08*Math.sin(now*0.0015);
-    tctx.fillStyle = 'rgba(255,210,120,'+a+')';
-    tctx.fillRect(0,0,tCanvas.width,tCanvas.height);
-  }
-  if(cyc.phase === 'СПОЧИН') drawSnow();
-  if(nightA > 0){
-    tctx.fillStyle = 'rgba(2,2,20,'+nightA+')';
-    tctx.fillRect(0,0,tCanvas.width,tCanvas.height);
-  }
-  drawFireflies(now.getTime(), nightA);
-  drawSensors(now, cyc, daylight);
-
+  drawGrass();
+  flowers.forEach(f=>{f.grow(); f.draw();});
   requestAnimationFrame(loop);
 }
 loop();
-
-/* годинник та інформаційна панель — щосекунди, безкінечно */
-setInterval(() => {
-  const now = new Date();
-  updateUI(now, cycleInfo(now));
-}, 1000);
-updateUI(new Date(), cycleInfo(new Date()));
-
-log('СИСТЕМУ ОНОВЛЕНО · режим ∞ активовано · річні цикли безкінечні');
-log('ЦИКЛ '+CY.num+' · '+CY.phase+' · NOAA канали перевірено');
 </script>
 </body>
 </html>
