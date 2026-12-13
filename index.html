@@ -560,6 +560,21 @@
             if (flux >= 1e-7) return 'B' + (flux / 1e-7).toFixed(1);
             return 'A' + (flux / 1e-8).toFixed(1);
         }
+        /* NOAA-таблиця конверсії Kp -> Ap (27 точок: kp 0, 1/3, 2/3 ... 9) */
+        const AP_TABLE = [0, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 22, 27, 32, 39, 48, 56, 67, 80, 94, 111, 132, 154, 179, 207, 236, 300, 400];
+        function apFromKp(kp) {
+            const x = Math.max(0, Math.min(9, kp || 0)) * 3;
+            const i = Math.floor(x), f = x - i;
+            return Math.round(AP_TABLE[i] + (AP_TABLE[Math.min(27, i + 1)] - AP_TABLE[i]) * f);
+        }
+        /* Ринковий стрес: Fear&Greed (страх=високий) + волатильність BTC за 24г */
+        function marketStressOf() {
+            const parts = [];
+            if (marketData.fng !== null) parts.push((100 - marketData.fng) / 100);
+            if (marketData.btcChange !== null) parts.push(Math.min(1, Math.abs(marketData.btcChange) / 15));
+            if (!parts.length) return 0.5;
+            return clamp01(parts.reduce((a, b) => a + b, 0) / parts.length);
+        }
         function agoStr(ts) {
             if (!ts) return '—';
             const s = Math.floor((Date.now() - ts) / 1000);
@@ -572,8 +587,10 @@
         /* ==================================================================
            DATA STATE
            ================================================================== */
-        let realData = { seismic: 0.5, magnetic: 0.5, atmosphere_wind: 0.5, atmosphere_pressure: 0.5, atmosphere_temp: 0.5, ocean: 0.5, solar_radiation: 0.5, solar_wind: 0.5, precipitation: 0.5, chaos: 0.5 };
-        let solarIndices = { f107: 120, kp: 2.0, ap: 12, dst: -15, ssn: 85, xray: -6.5, proton: 0.3, electron: 150, bz: -2.5, density: null };
+        let realData = { seismic: 0.5, magnetic: 0.5, atmosphere_wind: 0.5, atmosphere_pressure: 0.5, atmosphere_temp: 0.5, ocean: 0.5, solar_radiation: 0.5, solar_wind: 0.5, precipitation: 0.5, market_stress: 0.5, chaos: 0.5 };
+        let solarIndices = { f107: 120, kp: 2.0, ap: 12, dst: -15, ssn: 85, xray: -6.5, proton: 0.3, electron: 150, bz: -2.5 };
+        let marketData = { fng: null, wti: null, btcChange: null };
+        let windDirVal = null, issPos = null;
         let earthEnvData = { air_quality_pm25: 15, air_quality_aqi: 45, co: 0.4, no2: 25, o3: 40, so2: 10, uv_index: 3.5, humidity: 65, cloud_cover: 45, visibility: 12 };
         let quakeMax = 0, quakeCount = 0;
 
@@ -634,7 +651,7 @@
                 const el = document.createElement('div');
                 el.className = 'cat-block';
                 el.id = 'cat-' + c.id;
-                catState[c.id] = { running: false, ok: null, at: null, ms: 0 };
+                catState[c.id] = { running: false, ok: null, at: null, ms: 0, lastHtml: null };
                 el.innerHTML = catHeader(c, catState[c.id]) + '<div class="cat-grid">' + row('Статус', 'завантаження...', 'muted') + '</div>';
                 dataDiv.appendChild(el);
                 catEls[c.id] = el;
@@ -653,13 +670,19 @@
             try {
                 const out = await c.fn();
                 const html = out && out.html;
-                st.ok = html ? true : false;
-                const body = html || row('Статус', 'джерело недоступне', 'val-danger');
+                const okFlag = out && out.ok === false ? false : !!html;
+                st.ok = okFlag;
+                /* успішний рендер запам'ятовуємо; при збоні показуємо останні хороші дані */
+                if (okFlag && html) st.lastHtml = html;
+                const body = (okFlag && html) ? html
+                    : (st.lastHtml ? st.lastHtml + row('Оновлення', 'джерело тимчасово недоступне · показані останні дані', 'val-watch')
+                    : row('Статус', 'джерело недоступне', 'val-danger'));
                 catEls[c.id].innerHTML = catHeader(c, st) + '<div class="cat-grid">' + body + '</div>';
                 if (out && Array.isArray(out.heat)) heatmapData[c.id] = out.heat;
             } catch (e) {
                 st.ok = false;
-                catEls[c.id].innerHTML = catHeader(c, st) + '<div class="cat-grid">' + row('Помилка', String(e).slice(0, 60), 'val-danger') + '</div>';
+                const errRow = row('Помилка', String(e).slice(0, 60), 'val-danger');
+                catEls[c.id].innerHTML = catHeader(c, st) + '<div class="cat-grid">' + (st.lastHtml ? st.lastHtml + errRow : errRow) + '</div>';
             }
             st.ms = Math.round(performance.now() - t0);
             st.at = Date.now();
@@ -712,6 +735,7 @@
                 realData.atmosphere_pressure = norm(((c.pressure_msl || 1013) - 950) / 150);
                 realData.precipitation = norm((c.precipitation || 0) / 15);
                 realData.solar_radiation = norm((c.shortwave_radiation || 0) / 1200);
+                windDirVal = (c.wind_direction_10m !== undefined && c.wind_direction_10m !== null) ? c.wind_direction_10m : null;
                 earthEnvData.humidity = c.relative_humidity_2m || 65;
                 earthEnvData.cloud_cover = c.cloud_cover ?? 45;
                 earthEnvData.visibility = (c.visibility || 12000) / 1000;
@@ -740,7 +764,7 @@
                 heat.push(heatOf(c.cloud_cover, { watch: 70, warn: 90, danger: 100 }));
                 return { html: h.join(''), heat };
             }
-            return { html: row('Статус', 'open-meteo недоступне (429?)', 'val-danger'), heat: [] };
+            return { html: row('Статус', 'open-meteo недоступне (429?)', 'val-danger'), heat: [], ok: false };
         }
 
         /* ==================================================================
@@ -765,7 +789,7 @@
                 });
                 return { html: h.join(''), heat };
             }
-            return { html: row('Статус', 'open-meteo недоступне', 'val-danger'), heat: [] };
+            return { html: row('Статус', 'open-meteo недоступне', 'val-danger'), heat: [], ok: false };
         }
 
         /* ==================================================================
@@ -809,14 +833,14 @@
                 });
                 return { html: h.join(''), heat };
             }
-            return { html: row('Статус', 'air-quality недоступне', 'val-danger'), heat: [] };
+            return { html: row('Статус', 'air-quality недоступне', 'val-danger'), heat: [], ok: false };
         }
         /* ==================================================================
            CAT 4 · КОСМОС (SOLAR) — NOAA SWPC real-time + F10.7 + SSN + ISS + Місяць
            ================================================================== */
         async function catSpace() {
             const h = [], heat = [];
-            const [spd, mag, kp1m, kp3h, dst, flare, prot, iss, f107, cyc] = await Promise.all([
+            const [spd, mag, kp1m, kp3h, dst, flare, prot, elec, iss, f107, cyc] = await Promise.all([
                 fetchChain('https://services.swpc.noaa.gov/products/summary/solar-wind-speed.json', { src: 'noaa-speed' }),
                 fetchChain('https://services.swpc.noaa.gov/products/summary/solar-wind-mag-field.json', { src: 'noaa-mag' }),
                 fetchChain('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json', { src: 'noaa-kp1m' }),
@@ -824,6 +848,7 @@
                 fetchChain('https://services.swpc.noaa.gov/products/kyoto-dst.json', { src: 'noaa-dst' }),
                 fetchChain('https://services.swpc.noaa.gov/json/goes/primary/xray-flares-latest.json', { src: 'noaa-xray' }),
                 fetchChain('https://services.swpc.noaa.gov/json/goes/primary/integral-protons-1-day.json', { src: 'noaa-proton' }),
+                fetchChain('https://services.swpc.noaa.gov/json/goes/primary/integral-electrons-1-day.json', { src: 'noaa-electron' }),
                 fetchChain('https://api.wheretheiss.at/v1/satellites/25544', { src: 'wheretheiss' }),
                 fetchChain('https://services.swpc.noaa.gov/products/summary/10cm-flux.json', { src: 'noaa-f107' }),
                 fetchChain('https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json', { src: 'noaa-cycle' })
@@ -904,6 +929,23 @@
                 }
             }
 
+            // Electron flux >= 2 MeV (GOES, real)
+            if (Array.isArray(elec) && elec.length) {
+                const e2 = elec.filter(r => r.energy === '>=2 MeV').pop();
+                if (e2 && e2.flux !== undefined) {
+                    solarIndices.electron = e2.flux;
+                    h.push(rowT('Електрони >=2MeV', e2.flux, { watch: 1000, warn: 10000, danger: 100000 }, ' pfu', 0));
+                    heat.push(heatOf(e2.flux, { watch: 1000, warn: 10000, danger: 100000 }));
+                }
+            }
+
+            // Ap індекс — розрахунок з Kp за таблицею NOAA (не хардкод)
+            if (solarIndices.kp !== null && solarIndices.kp !== undefined) {
+                solarIndices.ap = apFromKp(solarIndices.kp);
+                h.push(rowT('Ap (розрах. з Kp)', solarIndices.ap, { watch: 50, warn: 100, danger: 200 }, '', 0));
+                heat.push(heatOf(solarIndices.ap, { watch: 50, warn: 100, danger: 200 }));
+            }
+
             // F10.7 + SSN (перенесено з видаленої категорії ГЕОМАГНІТНИЙ ПРОГНОЗ)
             if (Array.isArray(f107) && f107.length && f107[0].flux !== undefined) {
                 solarIndices.f107 = f107[0].flux;
@@ -925,6 +967,7 @@
 
             // ISS
             if (iss && iss.latitude !== undefined) {
+                issPos = { lat: iss.latitude, lon: iss.longitude };
                 h.push(row('ISS позиція', `${fmtV(iss.latitude, 2)}° / ${fmtV(iss.longitude, 2)}°`));
                 h.push(rowT('ISS висота', iss.altitude, { watch: 430, warn: 450, danger: 470 }, ' км', 0));
                 h.push(row('ISS швидкість', `${fmtV(iss.velocity, 0)} км/г`));
@@ -967,7 +1010,7 @@
                 }
             });
             if (any) { realData.ocean = clamp01(sstN ? (sstSum / sstN - 5) / 25 : 0.5); return { html: h.join(''), heat }; }
-            return { html: row('Статус', 'marine api недоступне', 'val-danger'), heat: [] };
+            return { html: row('Статус', 'marine api недоступне', 'val-danger'), heat: [], ok: false };
         }
 
         /* ==================================================================
@@ -1041,9 +1084,13 @@
                 { symbol: 'HO=F', name: 'Опалюв. масло', th: { watch: 2.6, warn: 3.2, danger: 3.8 } },
                 { symbol: 'RB=F', name: 'Бензин RBOB', th: { watch: 2.2, warn: 2.8, danger: 3.4 } }
             ];
-            const html = await yahooPool(list, (c, q) => quoteRow(c.name, q, c.th, 2, heat));
-            const wti = list.findIndex(x => x.symbol === 'CL=F');
-            return { html: html || row('Статус', 'yahoo/проксі недоступні · кешу немає', 'val-danger'), heat };
+            let gotQuote = false;
+            const html = await yahooPool(list, (c, q) => {
+                if (q && q.price) gotQuote = true;
+                if (c.symbol === 'CL=F' && q && q.price) { marketData.wti = q.price; updateHistory(oilHistory, q.price); }
+                return quoteRow(c.name, q, c.th, 2, heat);
+            });
+            return { html: html || row('Статус', 'yahoo/проксі недоступні · кешу немає', 'val-danger'), heat, ok: gotQuote ? undefined : false };
         }
 
         /* ==================================================================
@@ -1061,8 +1108,12 @@
                 { symbol: 'CT=F', name: 'Бавовна', th: { watch: 80, warn: 95, danger: 110 } },
                 { symbol: 'ZR=F', name: 'Рис', th: { watch: 18, warn: 21, danger: 24 } }
             ];
-            const html = await yahooPool(list, (c, q) => quoteRow(c.name, q, c.th, 2, heat));
-            return { html: html || row('Статус', 'yahoo/проксі недоступні · кешу немає', 'val-danger'), heat };
+            let gotAgro = false;
+            const html = await yahooPool(list, (c, q) => {
+                if (q && q.price) gotAgro = true;
+                return quoteRow(c.name, q, c.th, 2, heat);
+            });
+            return { html: html || row('Статус', 'yahoo/проксі недоступні · кешу немає', 'val-danger'), heat, ok: gotAgro ? undefined : false };
         }
 
         /* ==================================================================
@@ -1103,7 +1154,7 @@
                     heat.push(heatOf(mag, { watch: 5, warn: 6, danger: 7 }));
                 });
             }
-            if (!h.length) return { html: row('Статус', 'usgs недоступне', 'val-danger'), heat: [] };
+            if (!h.length) return { html: row('Статус', 'usgs недоступне', 'val-danger'), heat: [], ok: false };
             return { html: h.join(''), heat };
         }
 
@@ -1126,7 +1177,7 @@
                 validCoins.forEach(k => {
                     const price = prices[k].usd;
                     const change = prices[k].usd_24h_change || 0;
-                    if (k === 'bitcoin') updateHistory(btcHistory, price);
+                    if (k === 'bitcoin') { updateHistory(btcHistory, price); marketData.btcChange = change; }
                     let cls = 'val-safe';
                     if (Math.abs(change) > 10) cls = 'val-danger';
                     else if (Math.abs(change) > 5) cls = 'val-warn';
@@ -1142,7 +1193,7 @@
                         if (!b || !b.symbol || !b.lastPrice) return;
                         const name = b.symbol.replace('USDT', '');
                         const ch = parseFloat(b.priceChangePercent) || 0;
-                        if (name === 'BTC') updateHistory(btcHistory, parseFloat(b.lastPrice));
+                        if (name === 'BTC') { updateHistory(btcHistory, parseFloat(b.lastPrice)); marketData.btcChange = ch; }
                         const cls = Math.abs(ch) > 10 ? 'val-danger' : (Math.abs(ch) > 5 ? 'val-warn' : 'val-safe');
                         h.push(row(name, `${b.lastPrice} $ <span class="${ch >= 0 ? 'delta-up' : 'delta-down'}">(${ch >= 0 ? '+' : ''}${ch.toFixed(1)}%)</span>`, cls));
                         heat.push(heatOf(Math.abs(ch), { watch: 5, warn: 10, danger: 15 }));
@@ -1151,6 +1202,7 @@
             }
             if (fng && fng.data && fng.data[0]) {
                 const v = parseInt(fng.data[0].value);
+                if (v !== undefined && !isNaN(v)) { marketData.fng = v; }
                 const clsUa = { 'Extreme Fear': 'Екстрим страх', 'Fear': 'Страх', 'Neutral': 'Нейтрально', 'Greed': 'Жадібність', 'Extreme Greed': 'Екстрим жадібність' };
                 const label = clsUa[fng.data[0].value_classification] || fng.data[0].value_classification;
                 const cls = v <= 25 ? 'val-danger' : (v <= 45 ? 'val-warn' : (v <= 65 ? 'val-safe' : (v <= 80 ? 'val-watch' : 'val-warn')));
@@ -1167,7 +1219,8 @@
                 }
                 if (dom) h.push(row('BTC домінування', `${dom.toFixed(1)}%`));
             }
-            if (!got) return { html: row('Статус', 'coingecko+binance недоступні', 'val-danger'), heat: [] };
+            if (!got) return { html: row('Статус', 'coingecko+binance недоступні', 'val-danger'), heat: [], ok: false };
+            realData.market_stress = marketStressOf();
             return { html: h.join(''), heat };
         }
 
@@ -1218,7 +1271,7 @@
                 });
                 if (date) h.push(row('NBU дата', date, 'muted'));
             }
-            if (!got) return { html: row('Статус', 'валютні джерела недоступні', 'val-danger'), heat: [] };
+            if (!got) return { html: row('Статус', 'валютні джерела недоступні', 'val-danger'), heat: [], ok: false };
             return { html: h.join(''), heat };
         }
 
@@ -1274,6 +1327,30 @@
             ctx.restore();
         }
 
+        /* Нормалізація сонячних індексів 0..1 — один довідник для обох циклів */
+        function solarNormVal(k, v) {
+            if (v === null || v === undefined || Number.isNaN(v)) v = 0;
+            switch (k) {
+                case 'f107': return Math.max(0, Math.min(1, v / 300));
+                case 'kp': return Math.max(0, Math.min(1, v / 9));
+                case 'ap': return Math.max(0, Math.min(1, v / 400));
+                case 'dst': return Math.max(0, Math.min(1, (-v) / 300));
+                case 'ssn': return Math.max(0, Math.min(1, v / 250));
+                case 'xray': return Math.max(0, Math.min(1, (v + 8) / 6));
+                case 'proton': return Math.max(0, Math.min(1, Math.log10(Math.max(1, v)) / 5));
+                case 'electron': return Math.max(0, Math.min(1, Math.log10(Math.max(1, v)) / 6));
+                case 'bz': return Math.max(0, Math.min(1, (-v) / 25));
+                case 'bt': return Math.max(0, Math.min(1, v / 100));
+                default: return Math.max(0, Math.min(1, v / 100));
+            }
+        }
+        /* Максимальні реальні межі для EARTH ENV (щоб лінія не билась у стелю) */
+        const ENV_MAX = { air_quality_pm25: 100, air_quality_aqi: 200, co: 4, no2: 150, o3: 200, so2: 150, uv_index: 11, humidity: 100, cloud_cover: 100, visibility: 30 };
+        function envNormVal(k, v) {
+            if (v === null || v === undefined || Number.isNaN(v)) v = 0;
+            return Math.max(0, Math.min(1, v / (ENV_MAX[k] || 100)));
+        }
+
         function drawSolarGrid() {
             if (canvas.width < 1150) return;
             const w = 180, h = 100, mx = canvas.width - w - 20, my = 220;
@@ -1287,21 +1364,13 @@
             const keys = Object.keys(solarIndices);
             ctx.beginPath(); let f = true;
             keys.forEach((k, i) => {
-                let v = solarIndices[k] === null ? 0 : solarIndices[k];
-                if (k === 'f107') v /= 250; else if (k === 'kp') v /= 9; else if (k === 'dst') v = (v + 100) / 200;
-                else if (k === 'proton' || k === 'electron') v = Math.log10(v + 1) / 5;
-                else if (k === 'xray') v = (v + 8) / 6; else v /= 100;
-                v = Math.max(0, Math.min(1, v));
+                const v = solarNormVal(k, solarIndices[k]);
                 const x = i * (w / (keys.length - 1)); const y = h - v * h;
                 f ? ctx.moveTo(x, y) : ctx.lineTo(x, y); f = false;
             });
             ctx.strokeStyle = 'rgba(255,220,80,0.7)'; ctx.lineWidth = 1.8; ctx.stroke();
             keys.forEach((k, i) => {
-                let v = solarIndices[k] === null ? 0 : solarIndices[k];
-                if (k === 'f107') v /= 250; else if (k === 'kp') v /= 9; else if (k === 'dst') v = (v + 100) / 200;
-                else if (k === 'proton' || k === 'electron') v = Math.log10(v + 1) / 5;
-                else if (k === 'xray') v = (v + 8) / 6; else v /= 100;
-                v = Math.max(0, Math.min(1, v));
+                const v = solarNormVal(k, solarIndices[k]);
                 const x = i * (w / (keys.length - 1)); const y = h - v * h;
                 ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.28); ctx.fillStyle = 'rgba(255,220,80,0.9)'; ctx.fill();
             });
@@ -1321,17 +1390,13 @@
             const keys = Object.keys(earthEnvData);
             ctx.beginPath(); let f = true;
             keys.forEach((k, i) => {
-                let v = earthEnvData[k];
-                if (k.includes('pm')) v /= 100; else if (k.includes('aqi')) v /= 200; else if (k === 'co') v /= 1; else if (k === 'uv') v /= 10; else if (k === 'humidity') v /= 100; else if (k === 'visibility') v /= 30;
-                v = Math.max(0, Math.min(1, v));
+                const v = envNormVal(k, earthEnvData[k]);
                 const x = i * (w / (keys.length - 1)); const y = h - v * h;
                 f ? ctx.moveTo(x, y) : ctx.lineTo(x, y); f = false;
             });
             ctx.strokeStyle = 'rgba(80,255,220,0.7)'; ctx.lineWidth = 1.8; ctx.stroke();
             keys.forEach((k, i) => {
-                let v = earthEnvData[k];
-                if (k.includes('pm')) v /= 100; else if (k.includes('aqi')) v /= 200; else if (k === 'co') v /= 1; else if (k === 'uv') v /= 10; else if (k === 'humidity') v /= 100; else if (k === 'visibility') v /= 30;
-                v = Math.max(0, Math.min(1, v));
+                const v = envNormVal(k, earthEnvData[k]);
                 const x = i * (w / (keys.length - 1)); const y = h - v * h;
                 ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.28); ctx.fillStyle = 'rgba(80,255,220,0.9)'; ctx.fill();
             });
@@ -1401,21 +1466,35 @@
                 ctx.beginPath(); ctx.arc(0, 0, r * fr, 0, 6.28); ctx.stroke();
             });
 
+            /* 13 осей = ВСІ домени даних (погода / повітря / космос / вода / ринки / хаос).
+               Значення беремо напряму з тих самих змінних, що пишуть у таблиці. */
             const keys = [
                 { k: 'seismic', l: 'SEISMIC', threshold: 0.7, alertName: 'SEISMIC SHIFT' },
                 { k: 'magnetic', l: 'MAGNETIC', threshold: 0.7, alertName: 'MAG. ANOMALY' },
                 { k: 'solar_wind', l: 'SOL.WIND', threshold: 0.7, alertName: 'SOLAR STORM' },
                 { k: 'atmosphere_temp', l: 'TEMP', threshold: 0.8, alertName: 'THERMAL SPIKE' },
-                { k: 'air_quality_aqi', l: 'AQI', src: earthEnvData, max: 200, threshold: 0.5, alertName: 'AQI WARNING' },
+                { k: 'atmosphere_wind', l: 'WIND', threshold: 0.7, alertName: 'HIGH WIND' },
+                { k: 'atmosphere_pressure', l: 'PRESS', threshold: 0.85, alertName: 'PRESSURE HI' },
                 { k: 'precipitation', l: 'RAIN', threshold: 0.6, alertName: 'HEAVY RAIN' },
-                { k: 'chaos', l: 'CHAOS', threshold: 0.8, alertName: 'CHAOS INDEX HI' },
-                { k: 'solar_radiation', l: 'SOL.RAD', threshold: 0.7, alertName: 'RAD. ALERT' }
+                { k: 'solar_radiation', l: 'SOL.RAD', threshold: 0.7, alertName: 'RAD. ALERT' },
+                { k: 'ocean', l: 'OCEAN', threshold: 0.85, alertName: 'OCEAN WARM' },
+                { k: 'air_quality_aqi', l: 'AQI', src: earthEnvData, max: 200, threshold: 0.5, alertName: 'AQI WARNING' },
+                { k: 'uv_index', l: 'UV', src: earthEnvData, max: 11, threshold: 0.7, alertName: 'UV EXTREME' },
+                { k: 'market_stress', l: 'MARKET', threshold: 0.75, alertName: 'MKT STRESS' },
+                { k: 'chaos', l: 'CHAOS', threshold: 0.8, alertName: 'CHAOS INDEX HI' }
             ];
             const step = 6.28 / keys.length;
+            /* рахуємо нормовані значення один раз — далі використовують полігон, точки і readout */
+            const vals = keys.map(d => {
+                let v = (d.src ? d.src[d.k] : realData[d.k]) || 0;
+                if (d.max) v /= d.max;
+                return Math.max(0.1, Math.min(1, v));
+            });
+            let maxIdx = 0; vals.forEach((v, i) => { if (v > vals[maxIdx]) maxIdx = i; });
 
             ctx.beginPath();
             keys.forEach((d, i) => {
-                let v = (d.src ? d.src[d.k] : realData[d.k]) || 0; if (d.max) v /= d.max; v = Math.max(0.1, Math.min(1, v));
+                const v = vals[i];
                 const rr = (v + Math.sin(t * 1.2 + i) * 0.03 * realData.chaos) * r;
                 const a = i * step - 1.57; const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
                 i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
@@ -1429,8 +1508,7 @@
             ctx.strokeStyle = 'rgba(0, 255, 255, 0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
 
             keys.forEach((d, i) => {
-                let rawV = (d.src ? d.src[d.k] : realData[d.k]) || 0;
-                let v = rawV; if (d.max) v /= d.max; v = Math.max(0.1, Math.min(1, v));
+                const v = vals[i];
                 const rr = (v + Math.sin(t * 1.2 + i) * 0.03 * realData.chaos) * r;
                 const a = i * step - 1.57;
                 const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
@@ -1473,6 +1551,34 @@
                 }
             });
 
+            /* ГОЛКА НАПРЯМКУ ВІТРУ — реальний азимут (wind_direction_10m, метео: ЗВІДКИ дме) */
+            if (windDirVal !== null && !isNaN(windDirVal)) {
+                const wa = (windDirVal - 90) * Math.PI / 180;
+                const nx = Math.cos(wa) * r * 0.92, ny = Math.sin(wa) * r * 0.92;
+                ctx.setLineDash([6, 4]);
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(nx, ny);
+                ctx.strokeStyle = 'rgba(80,255,160,0.85)'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.beginPath(); ctx.arc(nx, ny, 4, 0, 6.28); ctx.fillStyle = '#5fa'; ctx.fill();
+                ctx.fillStyle = 'rgba(80,255,160,0.9)'; ctx.font = '9px Courier New'; ctx.textAlign = 'center';
+                ctx.fillText(`ВІТЕР ${compass(windDirVal)} ${Math.round(windDirVal)}°`, nx * 0.62, ny * 0.62);
+            }
+
+            /* МАРКЕР ISS — довгота -> азимут на кільці компаса */
+            if (issPos) {
+                const ia = ((issPos.lon + 180) / 360) * 6.28 - 1.57;
+                const ix = Math.cos(ia) * r * 1.3, iy = Math.sin(ia) * r * 1.3;
+                ctx.beginPath(); ctx.arc(ix, iy, 3.5, 0, 6.28); ctx.fillStyle = '#ffd700'; ctx.fill();
+                ctx.fillStyle = 'rgba(255,215,0,0.85)'; ctx.font = '8px Courier New'; ctx.textAlign = 'center';
+                ctx.fillText(`ISS ${Math.round(issPos.lat)}°/${Math.round(issPos.lon)}°`, ix, iy - 7);
+            }
+
+            /* ЦЕНТРАЛЬНИЙ READOUT — найсильніша вісь + індекс хаосу */
+            ctx.fillStyle = 'rgba(0,255,255,0.9)'; ctx.font = 'bold 11px Courier New'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(`MAX ${keys[maxIdx].l} ${Math.round(vals[maxIdx] * 100)}%`, 0, -7);
+            ctx.fillStyle = 'rgba(0,170,255,0.75)'; ctx.font = '10px Courier New';
+            ctx.fillText(`CHAOS ${Math.round(realData.chaos * 100)}%`, 0, 9);
+
             ctx.restore();
         }
 
@@ -1506,6 +1612,7 @@
                 drawGraphHelper('EUROPEAN AQI', aqiHistory, mx, 300, w, h, 'rgba(100, 200, 255, 0.8)', 200, '');
                 drawGraphHelper('SOLAR WIND VEL', solarWindHistory, mx, 410, w, h, 'rgba(255, 100, 255, 0.8)', 1000, 'km/s');
                 drawGraphHelper('LOCAL WIND SPEED', windHistory, mx, 520, w, h, 'rgba(0, 200, 255, 0.8)', 50, 'km/h');
+                if (canvas.height > 740) drawGraphHelper('WTI OIL $', oilHistory, mx, 630, w, h, 'rgba(255, 160, 60, 0.8)', 150, '$');
             }
 
             requestAnimationFrame(loop);
