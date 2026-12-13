@@ -180,8 +180,7 @@
 
         .cat-grid {
             display: grid;
-            grid-template-columns: auto auto;
-            column-gap: 18px;
+            grid-template-columns: 1fr; /* все в один стовпчик */
             align-content: start;
         }
 
@@ -192,7 +191,7 @@
             font-size: 10px;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: 270px;
+            max-width: 520px;
         }
 
         .label {
@@ -1364,11 +1363,17 @@
         }
 
         // --- COMPASS TOPOLOGY VISUALIZER ---
+        // Карта живе у вільній зоні праворуч від колонки віджетів (x > 700),
+        // щоб не налазила на віджети; якщо місця немає — не малюється взагалі.
         function drawSystemTopology() {
             const breathScale = 1 + Math.sin(t * 0.5) * 0.04;
-            const r = Math.min(canvas.width, canvas.height) * 0.18 * breathScale;
-            const cx = canvas.width / 2 + (canvas.width > 900 ? 50 : 0);
+            const widgetRight = 700;
+            const graphLeft = canvas.width > 1200 ? canvas.width - 440 : canvas.width - 240;
+            const gap = graphLeft - widgetRight;
+            if (gap < 320) return; /* немає вільного місця — карта ховається */
+            const cx = widgetRight + gap / 2;
             const cy = canvas.height / 2;
+            const r = Math.max(60, Math.min(gap / 2 - 85, Math.min(canvas.width, canvas.height) * 0.17)) * breathScale;
             ctx.save(); ctx.translate(cx, cy);
 
             ctx.save();
