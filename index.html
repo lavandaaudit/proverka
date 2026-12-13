@@ -1,552 +1,1588 @@
-
 <!DOCTYPE html>
 <html lang="uk">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<meta name="referrer" content="no-referrer">
-<meta name="robots" content="noindex,nofollow">
-<title>underground.signal : off-grid</title>
+    <meta charset="UTF-8">
+    <title>GEOMETRIC CHAOS x PLANET CHAOS · ARCHIVE 2026</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        /* ------------------------------------------------------------------
+           CORE STYLES
+           ------------------------------------------------------------------ */
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            height: 100%;
+            font-family: 'Courier New', monospace;
+            color: #0af;
+            overflow: hidden;
+        }
 
-<style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
+        canvas {
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
 
-html, body {
-  width: 100%;
-  height: 100%;
-  background: #000;
-  color: #9fe7ff;
-  font-family: "Courier New", monospace;
-  overflow: hidden;
-}
+        /* UI CONTAINER */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
 
-canvas {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-}
+        .interactive {
+            pointer-events: auto;
+        }
 
-/* ===== FLOATING FORMULAS ===== */
-.formula-layer {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-}
+        /* HEADER & HUD */
+        #hud {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            font-size: 13px;
+            opacity: 0.8;
+            letter-spacing: 1px;
+            text-shadow: 0 0 5px rgba(0, 170, 255, 0.5);
+            font-weight: bold;
+        }
 
-.formula {
-  position: absolute;
-  color: rgba(159,231,255,0.85);
-  font-size: 14px;
-  white-space: nowrap;
-  opacity: 0;
-  animation: floatFormula linear forwards;
-  text-shadow: 0 0 12px rgba(77,210,255,0.6);
-}
+        #hud-sub {
+            position: absolute;
+            top: 32px;
+            left: 16px;
+            font-size: 11px;
+            opacity: 0.6;
+            color: #6cf;
+        }
 
-@keyframes floatFormula {
-  0% { opacity: 0; transform: translateY(20px); }
-  10% { opacity: 1; }
-  90% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-120px); }
-}
+        #status {
+            position: absolute;
+            top: 50px;
+            left: 16px;
+            font-size: 11px;
+            color: #0f0;
+            opacity: 0.7;
+        }
 
-/* ===== UI ===== */
-.wrapper {
-  position: relative;
-  z-index: 2;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 18px;
-  text-align: center;
-  padding: 20px;
-}
+        /* MONTHS NAV */
+        #months-nav {
+            position: absolute;
+            top: 80px;
+            left: 16px;
+            width: 100px;
+            font-size: 12px;
+            line-height: 1.8;
+        }
 
-.player {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
+        #months-nav a {
+            display: block;
+            color: #0af;
+            text-decoration: underline;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
 
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
+        #months-nav a:hover {
+            color: #fff;
+            text-shadow: 0 0 5px #0af;
+        }
 
-button {
-  width: 78px;
-  height: 78px;
-  border-radius: 50%;
-  border: 1px solid #4dd2ff;
-  background: transparent;
-  color: #4dd2ff;
-  font-size: 26px;
-  cursor: pointer;
-  transition: .3s;
-}
+        /* MAIN DATA LIST */
+        #data-main {
+            position: absolute;
+            top: 80px;
+            left: 130px;
+            bottom: 20px;
+            width: 560px;
+            font-size: 11px;
+            line-height: 1.0;
+            letter-spacing: -0.5px;
+            overflow-y: auto;
+            color: #0f0;
+            display: grid;
+            grid-template-columns: auto auto;
+            align-content: start;
+            justify-content: start;
+            column-gap: 25px;
+            row-gap: 0px;
+            padding-right: 15px;
+            scrollbar-width: thin;
+            scrollbar-color: #004466 #001122;
+        }
 
-button:hover {
-  background: rgba(77,210,255,.15);
-  box-shadow: 0 0 22px rgba(77,210,255,.6);
-}
+        /* HEATMAP */
+        #heatmap {
+            position: absolute;
+            top: 80px;
+            right: 650px;
+            display: grid;
+            grid-template-columns: repeat(8, 14px);
+            gap: 2px;
+            opacity: 0.9;
+            pointer-events: none;
+        }
 
-.volume {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
+        .heatcell {
+            width: 14px;
+            height: 14px;
+            background: #0f0;
+            border: 1px solid #333;
+        }
 
-.volume label {
-  font-size: 10px;
-  opacity: 0.6;
-}
+        /* FOOTER CLOCK */
+        #clock {
+            position: absolute;
+            bottom: 16px;
+            right: 16px;
+            font-size: 11px;
+            opacity: 0.5;
+            color: #6cf;
+            text-align: right;
+            line-height: 1.3;
+        }
 
-input[type="range"] {
-  -webkit-appearance: none;
-  width: 120px;
-  height: 2px;
-  background: #4dd2ff;
-  outline: none;
-  opacity: 0.7;
-}
+        /* DATA STYLING */
+        .cat-block {
+            grid-column: 1 / -1;
+            padding-bottom: 6px;
+        }
 
-input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #4dd2ff;
-  cursor: pointer;
-}
+        .cat-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin: 8px 0 4px 0;
+            font-size: 12px;
+            color: #0af;
+            font-weight: bold;
+            border-bottom: 2px solid #004466;
+            padding-bottom: 2px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
 
-.text-block {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 4px;
-}
+        .cat-meta {
+            font-size: 9px;
+            color: #3a7ca8;
+            font-weight: normal;
+            letter-spacing: 0;
+            text-transform: none;
+        }
 
-.main-text { font-size: 16px; letter-spacing: 1.2px; }
-.sub-text { font-size: 13px; letter-spacing: 2px; opacity: 0.9; }
-.footer-text { font-size: 10px; letter-spacing: 1px; opacity: 0.45; }
+        .cat-grid {
+            display: grid;
+            grid-template-columns: auto auto;
+            column-gap: 18px;
+            align-content: start;
+        }
 
-/* ===== LINKS ===== */
-.links {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
-  align-items: center;
-}
+        .row {
+            white-space: nowrap;
+            opacity: 0.9;
+            margin-bottom: 1px;
+            font-size: 10px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 270px;
+        }
 
-.row {
-  display: flex;
-  gap: 24px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
+        .label {
+            color: #6cf;
+        }
 
-.link a {
-  color: #4dd2ff;
-  text-decoration: none;
-  border-bottom: 1px dotted #4dd2ff;
-  transition: 0.3s;
-  font-size: 14px;
-}
+        .val {
+            font-weight: bold;
+        }
 
-.link a:hover {
-  opacity: 0.8;
-  border-bottom: 1px solid #4dd2ff;
-}
+        .val-safe {
+            color: #0f0;
+        }
 
-/* ===== GAME.WORK ===== */
-/* Точна відповідність звичайним посиланням */
-.gamework-row {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  column-gap: 28px;
-  row-gap: 12px;
-  width: 100%;
-  margin-top: 0;
-}
+        .val-watch {
+            color: #ffd700;
+        }
 
-.link a.gamework-button {
-  color: #4dd2ff;
-  text-decoration: none;
-  border-bottom: 1px dotted #4dd2ff;
-  transition: 0.3s;
-  font-size: 14px;
-  font-family: inherit;
-  font-weight: normal;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  border-radius: 0;
-}
+        .val-warn {
+            color: #ff8c00;
+        }
 
-.link a.gamework-button:hover {
-  opacity: 0.8;
-  border-bottom: 1px solid #4dd2ff;
-}
+        .val-danger {
+            color: #f00;
+        }
 
-/* ===== MAGNETIC STORM ===== */
-@keyframes magnetPulse {
-  0% { box-shadow: 0 0 0 rgba(77,210,255,0.0); }
-  50% { box-shadow: 0 0 18px rgba(77,210,255,0.9); }
-  100% { box-shadow: 0 0 0 rgba(77,210,255,0.0); }
-}
+        .dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            margin-right: 5px;
+            background: #445;
+        }
 
-.magnet-storm {
-  animation: magnetPulse 1.4s infinite;
-  border-bottom: 1px solid #4dd2ff !important;
-}
+        .dot.ok {
+            background: #0f0;
+            box-shadow: 0 0 4px #0f0;
+        }
 
-@media (max-width: 600px) {
-  button { width: 68px; height: 68px; font-size: 24px; }
-  .main-text { font-size: 14px; }
-  .sub-text { font-size: 12px; }
-  .row { gap: 12px; }
-  .gamework-row { column-gap: 16px; row-gap: 10px; }
-}
-</style>
+        .dot.bad {
+            background: #f00;
+            box-shadow: 0 0 4px #f00;
+        }
+
+        .dot.na {
+            background: #ffd700;
+            box-shadow: 0 0 4px #ffd700;
+        }
+
+        .delta-up {
+            color: #0f0;
+            font-size: 9px;
+        }
+
+        .delta-down {
+            color: #f00;
+            font-size: 9px;
+        }
+
+        .tag {
+            border: 1px solid #045;
+            color: #0af;
+            font-size: 8px;
+            padding: 0 3px;
+            margin-left: 4px;
+            border-radius: 2px;
+        }
+
+        .muted {
+            color: #346;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #001122;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #004466;
+        }
+
+        @media (max-width: 1360px) {
+            #heatmap {
+                left: calc(50% + 130px);
+                right: auto;
+            }
+        }
+
+        @media (max-width: 800px) {
+            #ui-layer {
+                display: flex;
+                flex-direction: column;
+                pointer-events: auto;
+                overflow-y: auto;
+                padding: 16px;
+                box-sizing: border-box;
+                background: rgba(0, 0, 0, 0.4);
+            }
+
+            #hud,
+            #hud-sub,
+            #status,
+            #heatmap,
+            #months-nav,
+            #data-main,
+            #clock {
+                position: relative !important;
+                top: auto !important;
+                left: auto !important;
+                right: auto !important;
+                bottom: auto !important;
+                width: 100% !important;
+                margin-bottom: 24px !important;
+                opacity: 1 !important;
+            }
+
+            #hud {
+                font-size: 16px;
+            }
+
+            #hud-sub {
+                font-size: 11px;
+                margin-top: -16px;
+                margin-bottom: 12px !important;
+            }
+
+            #status {
+                font-size: 11px;
+                margin-bottom: 16px !important;
+            }
+
+            #heatmap {
+                grid-template-columns: repeat(auto-fill, 14px);
+                gap: 3px;
+            }
+
+            #months-nav {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 12px;
+                width: 100% !important;
+            }
+
+            #months-nav a {
+                display: inline-block;
+            }
+
+            #data-main {
+                display: block;
+                height: auto !important;
+                overflow-y: visible !important;
+                padding-right: 0;
+            }
+
+            .cat-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .row {
+                white-space: normal;
+                max-width: 100%;
+            }
+
+            #clock {
+                text-align: left;
+                margin-top: 20px;
+                border-top: 1px solid rgba(102, 204, 255, 0.2);
+                padding-top: 10px;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
-<canvas id="stars"></canvas>
-<div class="formula-layer" id="formulaLayer"></div>
+    <canvas id="c"></canvas>
 
-<div class="wrapper">
+    <div id="ui-layer">
+        <div id="hud">ARCHIVE 2026.Ibonarium Cosmo Dynamics Lab LIVE — Center for Space & Planetary Monitoring.</div>
+        <div id="hud-sub">lavanda audit · ibonarium · project 2026 · realtime free-api v2</div>
+        <div id="status">ініціалізація...</div>
 
-  <div class="player">
-    <div class="controls">
-      <img src="1.png" alt="" style="width: 38px; height: auto; filter: invert(1) opacity(0.7); object-fit: contain;">
-      <button id="play">▶</button>
-      <div class="volume">
-        <label>volume</label>
-        <input type="range" id="volume" min="0" max="1" step="0.01" value="0.7">
-      </div>
+        <!-- HEATMAP -->
+        <div id="heatmap"></div>
+
+        <div id="months-nav" class="interactive">
+            <a href="https://lavandaaudit.github.io/radio_underground.signal-off-grid/#" target="_blank">UNDERGROUND</a>
+            <a href="https://lavandaaudit.github.io/february2026/" target="_blank">TERRARIUM</a>
+            <a href="https://lavandaaudit.github.io/sunsetnow/" target="_blank">SUNSETnow</a>
+        </div>
+
+        <div id="data-main" class="interactive"></div>
+        <div id="clock">—</div>
     </div>
 
-    <div class="text-block">
-      <div class="main-text">radio_underground.signal:off-grid.не для всіх.</div>
-      <div class="sub-text">24'7</div>
-      <div class="footer-text">ibonarium project 2026 by lavanda audit.january:</div>
-    </div>
-  </div>
+    <script>
+        /* ==================================================================
+           CORE · canvas, clock
+           ================================================================== */
+        const canvas = document.getElementById('c');
+        const ctx = canvas.getContext('2d');
+        const dataDiv = document.getElementById('data-main');
+        const statusDiv = document.getElementById('status');
+        const clockDiv = document.getElementById('clock');
+        const heatmapDiv = document.getElementById('heatmap');
 
-  <div class="links">
+        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize); resize();
 
-    <!-- 1 ряд -->
-    <div class="row">
-      <div class="link"><a href="https://lavandaaudit.github.io/sun.lab.ii/" target="_blank">sun.ibonarium</a></div>
-      <div class="link"><a href="https://lavandaaudit.github.io/ibonarium.space.control/" target="_blank">planet.radar</a></div>
-      <div class="link"><a href="https://lavandaaudit.github.io/moon/" target="_blank">moon.ibonarium</a></div>
-    </div>
+        const startTime = Date.now();
+        function formatRelativeTime(ms) {
+            const s = Math.floor(ms / 1000);
+            if (s < 60) return `+${s}s`;
+            const m = Math.floor(s / 60); const sec = s % 60;
+            if (m < 60) return `+${m}m ${sec}s`;
+            const h = Math.floor(m / 60); const min = m % 60;
+            return `+${h}h ${min}m`;
+        }
+        function updateClock() {
+            const now = new Date();
+            clockDiv.innerHTML = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}<br>${formatRelativeTime(Date.now() - startTime)}`;
+        }
+        setInterval(updateClock, 1000); updateClock();
 
-    <!-- 2 ряд -->
-    <div class="row">
-      <div class="link"><a href="https://lavandaaudit.github.io/planet/" target="_blank">ecology.radar</a></div>
-      <div class="link"><a href="#" id="translatorLink">.translator</a></div>
-      <div class="link"><a href="#" id="magnetLab" onclick="openMagnetLab()">.magnet.lab</a></div>
-    </div>
+        /* ==================================================================
+           PROXY LAYER · direct -> allorigins -> codetabs -> corsproxy.io
+           corsproxy.io з 2025 вимагає API key на production доменах,
+           тому тримається в ланцюзі останнім (якщо користувач додасть ключ).
+           ================================================================== */
+        const PROXIES = [
+            { name: 'allorigins', build: u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u) },
+            { name: 'codetabs', build: u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u) },
+            { name: 'allorigins-wrap', build: u => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u), wrap: true },
+            { name: 'corsproxy.io', build: u => 'https://corsproxy.io/?url=' + encodeURIComponent(u) }
+        ];
+        let proxyStats = {};
+        PROXIES.forEach(p => proxyStats[p.name] = { ok: null, ms: 0, fails: 0, last: null });
+        let activeProxy = null;
 
-    <!-- 3 ряд -->
-    <div class="row">
-      <div class="link"><a href="#" onclick="openCriptoLabLive()">cripto.lab.live</a></div>
-      <div class="link"><a href="#" onclick="openSocialLive()">lavanda.soft</a></div>
-      <div class="link"><a href="#" onclick="openIbonariumTV()">ibonarium.tv</a></div>
-    </div>
+        const srcStats = {};
+        function srcMark(name, ok, ms, via, err) {
+            const s = srcStats[name] || (srcStats[name] = { ok: null, ms: 0, via: '—', last: null, fails: 0, err: '' });
+            s.ok = ok; s.ms = Math.round(ms); s.via = via; s.last = Date.now();
+            if (ok) { s.err = ''; } else { s.fails++; s.err = String(err || 'fail').slice(0, 48); }
+        }
 
-    <!-- 4 ряд -->
-    <div class="row">
-      <div class="link"><a href="#" onclick="openSolarStability()">solar.stability</a></div>
-      <div class="link"><a href="#" onclick="openIModular01()">i.modular.1.3</a></div>
-      <div class="link"><a href="#" onclick="openIDrum32()">i.drum.32</a></div>
-    </div>
+        async function timedFetch(url, timeout = 11000) {
+            const t0 = performance.now();
+            const ctl = new AbortController();
+            const to = setTimeout(() => ctl.abort(), timeout);
+            try {
+                const r = await fetch(url, { signal: ctl.signal });
+                const ms = performance.now() - t0;
+                clearTimeout(to);
+                if (!r.ok) return { ok: false, status: r.status, ms };
+                return { ok: true, status: r.status, ms, json: await r.json() };
+            } catch (e) {
+                clearTimeout(to);
+                return { ok: false, status: 0, ms: performance.now() - t0, err: e.name };
+            }
+        }
 
-    <!-- 5 ряд -->
-    <div class="row">
-      <div class="link"><a href="#" onclick="openEcoSystem()">eco.system</a></div>
-      <div class="link"><a href="#" onclick="openOceanLab()">ocean.lab</a></div>
-      <div class="link"><a href="#" onclick="openHumanityLab()">humanity.lab</a></div>
-    </div>
+        async function fetchChain(url, opts = {}) {
+            const direct = opts.direct !== false;
+            const src = opts.src || 'unknown';
+            if (direct) {
+                const d = await timedFetch(url);
+                if (d.ok) { srcMark(src, true, d.ms, 'direct'); return d.json; }
+                srcMark(src, false, d.ms, 'direct', 'HTTP ' + d.status + (d.err ? ' ' + d.err : ''));
+            }
+            const order = PROXIES.slice();
+            if (opts.rotate) { for (let r = 0; r < opts.rotate % order.length; r++) order.push(order.shift()); }
+            if (activeProxy) {
+                const idx = order.findIndex(p => p.name === activeProxy);
+                if (idx > 0) order.unshift(order.splice(idx, 1)[0]);
+            }
+            for (const p of order) {
+                const res = await timedFetch(p.build(url));
+                proxyStats[p.name].last = Date.now();
+                if (res.ok) {
+                    let j = res.json;
+                    if (p.wrap) {
+                        if (!j || typeof j.contents !== 'string') { proxyStats[p.name].ok = false; proxyStats[p.name].fails++; continue; }
+                        try { j = JSON.parse(j.contents); } catch (e) { proxyStats[p.name].ok = false; proxyStats[p.name].fails++; continue; }
+                    }
+                    activeProxy = p.name;
+                    proxyStats[p.name].ok = true; proxyStats[p.name].ms = Math.round(res.ms);
+                    srcMark(src, true, res.ms, p.name);
+                    return j;
+                }
+                proxyStats[p.name].ok = false; proxyStats[p.name].fails++;
+            }
+            srcMark(src, false, 0, 'proxy-fail', 'усі проксі недоступні');
+            return null;
+        }
 
-    <!-- 6 ряд -->
-    <div class="row">
-      <div class="link"><a href="#" onclick="openIModularXIII()">i.modularXIII</a></div>
-      <div class="link"><a href="#" onclick="openAgroLab()">agro.ua.lab</a></div>
-      <div class="link"><a href="#" onclick="openPhGeoLab()">archive.2026</a></div>
-    </div>
+        /* ==================================================================
+           HELPERS
+           ================================================================== */
+        function lerp(a, b, t) { return a + (b - a) * t; }
+        function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+        function norm(v) { return clamp01(v); }
+        function fmtV(v, digits = 1) {
+            if (v === null || v === undefined || v === '--' || Number.isNaN(v)) return '--';
+            const n = parseFloat(v);
+            if (Number.isNaN(n)) return String(v);
+            return Number.isInteger(n) ? String(n) : n.toFixed(digits);
+        }
+        function getColorClass(value, thresholds) {
+            if (value === '--' || value === null || value === undefined) return 'val-safe';
+            if (!thresholds) return 'val-safe';
+            let v = parseFloat(value);
+            if (isNaN(v)) return 'val-safe';
+            if (thresholds.danger !== undefined && v >= thresholds.danger) return 'val-danger';
+            if (thresholds.warn !== undefined && v >= thresholds.warn) return 'val-warn';
+            if (thresholds.watch !== undefined && v >= thresholds.watch) return 'val-watch';
+            return 'val-safe';
+        }
+        function getColor(value, thresholds) {
+            const cls = getColorClass(value, thresholds);
+            switch (cls) {
+                case 'val-safe': return '#0f0';
+                case 'val-watch': return '#ffd700';
+                case 'val-warn': return '#ff8c00';
+                case 'val-danger': return '#f00';
+                default: return '#0f0';
+            }
+        }
+        function row(label, value, cls = 'val-safe', unit = '') {
+            return `<div class="row"><span class="label">${label} </span><span class="val ${cls}">${value}${unit}</span></div>`;
+        }
+        function rowT(label, value, th, unit = '', digits = 1) {
+            return row(label, fmtV(value, digits), getColorClass(value, th), unit);
+        }
+        function heatOf(value, th) { return { value, color: getColor(value, th) }; }
+        function deltaHtml(price, prev) {
+            if (!price || !prev) return '';
+            const d = price - prev, p = (d / prev) * 100;
+            if (Math.abs(p) < 0.005) return '';
+            return ` <span class="${d >= 0 ? 'delta-up' : 'delta-down'}">(${d >= 0 ? '+' : ''}${p.toFixed(2)}%)</span>`;
+        }
+        const COMPASS = ['Пн', 'ПнСх', 'Сх', 'ПдСх', 'Пд', 'ПдЗх', 'Зх', 'ПнЗх'];
+        function compass(deg) { if (deg === null || deg === undefined || isNaN(deg)) return '--'; return COMPASS[Math.round(deg / 45) % 8]; }
+        function wmoText(code) {
+            const m = { 0: 'Ясно', 1: 'Переважно ясно', 2: 'Мінлива хмарність', 3: 'Пасмурно', 45: 'Туман', 48: 'Іней-туман', 51: 'Слабка мряка', 53: 'Мряка', 55: 'Сильна мряка', 56: 'Крижана мряка', 57: 'Крижана мряка', 61: 'Слабкий дощ', 63: 'Дощ', 65: 'Сильний дощ', 66: 'Крижаний дощ', 67: 'Крижаний дощ', 71: 'Слабкий сніг', 73: 'Сніг', 75: 'Сильний сніг', 77: 'Сніжні зерна', 80: 'Слабкі зливи', 81: 'Зливи', 82: 'Сильні зливи', 85: 'Снігові зливи', 86: 'Снігові зливи', 95: 'Гроза', 96: 'Гроза з градом', 99: 'Гроза з градом' };
+            return m[code] ?? ('код ' + code);
+        }
+        function moonInfo(now) {
+            const syn = 29.53058867;
+            const ref = Date.UTC(2000, 0, 6, 18, 14, 0);
+            const p = (((now - ref) / 86400000) % syn + syn) % syn / syn;
+            const illum = (1 - Math.cos(2 * Math.PI * p)) / 2;
+            const names = ['Новий місяць', 'Зростаючий серп', 'Перша чверть', 'Зростаючий Місяць', 'Повний місяць', 'Спадаючий Місяць', 'Остання чверть', 'Спадаючий серп'];
+            return { name: names[Math.round(p * 8) % 8], illum: Math.round(illum * 100), age: p * syn };
+        }
+        function xrayClassOf(flux) {
+            if (flux >= 1e-4) return 'X' + (flux / 1e-4).toFixed(1);
+            if (flux >= 1e-5) return 'M' + (flux / 1e-5).toFixed(1);
+            if (flux >= 1e-6) return 'C' + (flux / 1e-6).toFixed(1);
+            if (flux >= 1e-7) return 'B' + (flux / 1e-7).toFixed(1);
+            return 'A' + (flux / 1e-8).toFixed(1);
+        }
+        function agoStr(ts) {
+            if (!ts) return '—';
+            const s = Math.floor((Date.now() - ts) / 1000);
+            if (s < 90) return s + 's тому';
+            if (s < 5400) return Math.floor(s / 60) + 'm тому';
+            return Math.floor(s / 3600) + 'h тому';
+        }
+        function hhmmss(ts) { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`; }
 
-    <!-- 7 ряд: game.work та нові проєкти -->
-    <div class="gamework-row">
-      <div class="link">
-        <a
-          class="gamework-button"
-          href="https://lavandaaudit.github.io/ibonarium.game/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >game.work</a>
-      </div>
-      <div class="link">
-        <a
-          class="gamework-button"
-          href="https://lavandaaudit.github.io/city.birds.lab.live/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >irpin.city.birds</a>
-      </div>
-      <div class="link">
-        <a
-          class="gamework-button"
-          href="https://lavandaaudit.github.io/prostir.art/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >2027</a>
-      </div>
-    </div>
+        /* ==================================================================
+           DATA STATE
+           ================================================================== */
+        let realData = { seismic: 0.5, magnetic: 0.5, atmosphere_wind: 0.5, atmosphere_pressure: 0.5, atmosphere_temp: 0.5, ocean: 0.5, solar_radiation: 0.5, solar_wind: 0.5, precipitation: 0.5, chaos: 0.5 };
+        let solarIndices = { f107: 120, kp: 2.0, ap: 12, dst: -15, ssn: 85, xray: -6.5, proton: 0.3, electron: 150, bz: -2.5, density: null };
+        let earthEnvData = { air_quality_pm25: 15, air_quality_aqi: 45, co: 0.4, no2: 25, o3: 40, so2: 10, uv_index: 3.5, humidity: 65, cloud_cover: 45, visibility: 12 };
+        let quakeMax = 0, quakeCount = 0, auroraKyiv = null;
 
-  </div>
-</div>
+        const HISTORY_LIMIT = 50;
+        let dataHistory = {}; Object.keys(realData).forEach(k => dataHistory[k] = []);
+        let kpHistory = [], btcHistory = [], aqiHistory = [], solarWindHistory = [], oilHistory = [], windHistory = [];
+        function updateHistory(arr, val) { if (val === null || val === undefined || Number.isNaN(val)) return; arr.push(val); if (arr.length > HISTORY_LIMIT) arr.shift(); }
 
-<audio id="audio" preload="none"></audio>
+        let heatmapData = {};
 
-<script>
-// ================= AUDIO =================
-const audio = document.getElementById("audio");
-const playBtn = document.getElementById("play");
-const volume = document.getElementById("volume");
+        function updateChaos() {
+            const kpN = clamp01((solarIndices.kp || 0) / 9);
+            const dstN = clamp01(Math.abs(solarIndices.dst || 0) / 200);
+            const aqiN = clamp01((earthEnvData.air_quality_aqi || 0) / 200);
+            const xrayN = clamp01(((solarIndices.xray || -8) + 7) / 3);
+            realData.chaos = clamp01(0.28 * (realData.solar_wind || 0) + 0.24 * (realData.magnetic || 0) + 0.18 * kpN + 0.12 * dstN + 0.10 * aqiN + 0.08 * clamp01(quakeMax / 6) + 0.05 * xrayN);
+        }
 
-let playing = false;
-let reconnectAttempts = 0;
-const MAX_RECONNECT = 5;
+        const stars = [];
+        for (let i = 0; i < 300; i++) stars.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, size: Math.random() * 1.2 + 0.4, baseAlpha: Math.random() * 0.4 + 0.25, twinkle: Math.random() * 0.015 + 0.006 });
 
-audio.src = "https://ice1.somafm.com/dronezone-128-mp3";
+        const blobs = [
+            { param: 'seismic', color: 'rgba(220,60,80,', phase: 0 },
+            { param: 'magnetic', color: 'rgba(60,180,255,', phase: 1.2 },
+            { param: 'atmosphere_wind', color: 'rgba(80,255,160,', phase: 2.4 },
+            { param: 'atmosphere_temp', color: 'rgba(255,180,60,', phase: 3.6 },
+            { param: 'solar_radiation', color: 'rgba(255,240,100,', phase: 4.8 },
+            { param: 'solar_wind', color: 'rgba(200,120,255,', phase: 6.0 },
+            { param: 'precipitation', color: 'rgba(100,220,255,', phase: 7.2 }
+        ];
+        blobs.forEach(b => {
+            b.targetSize = 6; b.targetAlpha = 0.7; b.angle = Math.random() * 6.28; b.radius = 60 + Math.random() * 50;
+            b.currentSize = b.targetSize; b.currentAlpha = b.targetAlpha; b.currentDist = b.radius;
+        });
 
-volume.oninput = () => audio.volume = volume.value;
+        const formulas = ["E=mc^2", "F=ma", "∇·E=ρ/ε₀", "∫F·dr=ΔK", "a^2+b^2=c^2", "iħ∂ψ/∂t=Hψ", "V=IR"];
+        const formulaObjs = formulas.map(f => ({ text: f, x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight, alpha: 0, phase: Math.random() * 6.28 }));
 
-audio.onerror = (e) => {
-  console.warn("Audio error:", e);
+        /* ==================================================================
+           CATEGORY ENGINE · незалежний real-time цикл для кожної категорії
+           ================================================================== */
+        const CATS = [
+            { id: 'weather', title: 'ПОГОДА (KYIV)', interval: 60, fn: () => catWeather() },
+            { id: 'cities', title: 'МІСТА УКРАЇНИ', interval: 120, fn: () => catCities() },
+            { id: 'air', title: 'ПОВІТРЯ (ENV)', interval: 120, fn: () => catAir() },
+            { id: 'space', title: 'КОСМОС (SOLAR)', interval: 60, fn: () => catSpace() },
+            { id: 'geo', title: 'ГЕОМАГНІТНИЙ ПРОГНОЗ', interval: 600, fn: () => catGeo() },
+            { id: 'water', title: 'ВОДА (GLOBAL)', interval: 600, fn: () => catWater() },
+            { id: 'energy', title: 'ЕНЕРГІЯ (COMMODITIES)', interval: 300, fn: () => catEnergy() },
+            { id: 'agro', title: 'АГРО (COMMODITIES)', interval: 600, fn: () => catAgro() },
+            { id: 'indices', title: 'ІНДІКСИ РИНКІВ', interval: 300, fn: () => catIndices() },
+            { id: 'quakes', title: 'ЗЕМЛЕТРУСИ', interval: 60, fn: () => catQuakes() },
+            { id: 'crypto', title: 'CRYPTO & MARKET', interval: 60, fn: () => catCrypto() },
+            { id: 'fx', title: 'ВАЛЮТИ', interval: 300, fn: () => catFx() },
+            { id: 'sources', title: 'ДЖЕРЕЛА / ПРОКСІ · СТАТУС', interval: 5, fn: () => catSources() }
+        ];
+        const catEls = {}, catState = {};
+        function buildCategories() {
+            dataDiv.innerHTML = '';
+            CATS.forEach(c => {
+                const el = document.createElement('div');
+                el.className = 'cat-block';
+                el.id = 'cat-' + c.id;
+                catState[c.id] = { running: false, ok: null, at: null, ms: 0 };
+                el.innerHTML = catHeader(c, catState[c.id]) + '<div class="cat-grid">' + row('Статус', 'завантаження...', 'muted') + '</div>';
+                dataDiv.appendChild(el);
+                catEls[c.id] = el;
+            });
+        }
+        function catHeader(c, state) {
+            const dot = state.ok === true ? 'ok' : (state.ok === false ? 'bad' : 'na');
+            const meta = `${c.interval}s · ${state.ok === true ? 'ok' : (state.ok === false ? 'fail' : '…')} ${state.at ? agoStr(state.at) : ''}`;
+            return `<div class="cat-head"><span>${c.title}</span><span class="cat-meta"><span class="dot ${dot}"></span>${meta}</span></div>`;
+        }
+        async function runCat(c) {
+            const st = catState[c.id];
+            if (!st || st.running) return;
+            st.running = true;
+            const t0 = performance.now();
+            try {
+                const out = await c.fn();
+                const html = out && out.html;
+                st.ok = html ? true : false;
+                const body = html || row('Статус', 'джерело недоступне', 'val-danger');
+                catEls[c.id].innerHTML = catHeader(c, st) + '<div class="cat-grid">' + body + '</div>';
+                if (out && Array.isArray(out.heat)) heatmapData[c.id] = out.heat;
+            } catch (e) {
+                st.ok = false;
+                catEls[c.id].innerHTML = catHeader(c, st) + '<div class="cat-grid">' + row('Помилка', String(e).slice(0, 60), 'val-danger') + '</div>';
+            }
+            st.ms = Math.round(performance.now() - t0);
+            st.at = Date.now();
+            st.running = false;
+            Object.keys(realData).forEach(k => { if (dataHistory[k] && realData[k] !== undefined) updateHistory(dataHistory[k], realData[k]); });
+            updateChaos();
+            updateHeatmap();
+            updateStatusLine();
+        }
+        function startCats() {
+            buildCategories();
+            CATS.forEach((c, i) => {
+                setTimeout(() => {
+                    runCat(c);
+                    setInterval(() => { if (!document.hidden) runCat(c); }, c.interval * 1000);
+                }, 300 + i * 500);
+            });
+        }
 
-  if (playing && reconnectAttempts < MAX_RECONNECT) {
-    reconnectAttempts++;
+        function updateHeatmap() {
+            let cells = [];
+            CATS.forEach(c => { if (heatmapData[c.id]) cells = cells.concat(heatmapData[c.id]); });
+            if (cells.length > 96) cells = cells.slice(0, 96);
+            heatmapDiv.innerHTML = '';
+            cells.forEach(val => {
+                const cell = document.createElement('div');
+                cell.className = 'heatcell';
+                cell.style.background = val.color;
+                heatmapDiv.appendChild(cell);
+            });
+        }
+        function updateStatusLine() {
+            let ok = 0, total = 0;
+            Object.keys(srcStats).forEach(k => { total++; if (srcStats[k].ok) ok++; });
+            const px = activeProxy ? ('proxy: ' + activeProxy) : 'proxy: direct/none';
+            statusDiv.innerHTML = `джерела: ${ok}/${total} • ${px} • ${hhmmss(Date.now())}`;
+        }
 
-    setTimeout(() => {
-      audio.load();
-      audio.play().catch(err => console.warn("Reconnect failed:", err));
-    }, 2000);
-  }
-};
+        /* ==================================================================
+           CAT 1 · ПОГОДА (KYIV)
+           ================================================================== */
+        async function catWeather() {
+            const h = [], heat = [];
+            const url = 'https://api.open-meteo.com/v1/forecast?latitude=50.45&longitude=30.52&current=temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,weather_code,is_day,shortwave_radiation,visibility,cloud_cover,dew_point_2m&daily=sunrise,sunset&timezone=Europe%2FKyiv&forecast_days=1';
+            const w = await fetchChain(url, { src: 'open-meteo' });
+            if (w && w.current) {
+                const c = w.current, d = w.daily || {};
+                realData.atmosphere_temp = norm((c.temperature_2m + 40) / 80);
+                realData.atmosphere_wind = norm((c.wind_speed_10m || 0) / 80);
+                realData.atmosphere_pressure = norm(((c.pressure_msl || 1013) - 950) / 150);
+                realData.precipitation = norm((c.precipitation || 0) / 15);
+                realData.solar_radiation = norm((c.shortwave_radiation || 0) / 1200);
+                earthEnvData.humidity = c.relative_humidity_2m || 65;
+                earthEnvData.cloud_cover = c.cloud_cover ?? 45;
+                earthEnvData.visibility = (c.visibility || 12000) / 1000;
+                updateHistory(windHistory, c.wind_speed_10m || 0);
+                h.push(rowT('Температура', c.temperature_2m, { watch: 30, warn: 35, danger: 40 }, ' °C'));
+                h.push(rowT('Відчувається як', c.apparent_temperature, { watch: 32, warn: 38, danger: 42 }, ' °C'));
+                h.push(rowT('Вологість', c.relative_humidity_2m, { watch: 80, warn: 90, danger: 95 }, ' %'));
+                h.push(rowT('Тиск', c.pressure_msl, { watch: 1020, warn: 1030, danger: 1040 }, ' hPa'));
+                h.push(rowT('Вітер', c.wind_speed_10m, { watch: 15, warn: 20, danger: 25 }, ` км/г ${compass(c.wind_direction_10m)}`));
+                h.push(rowT('Пориви', c.wind_gusts_10m, { watch: 30, warn: 45, danger: 60 }, ' км/г'));
+                h.push(rowT('Опади', c.precipitation, { watch: 1, warn: 5, danger: 10 }, ' мм'));
+                h.push(rowT('Хмарність', c.cloud_cover, { watch: 70, warn: 90, danger: 100 }, ' %'));
+                h.push(rowT('Точка роси', c.dew_point_2m, { watch: 16, warn: 20, danger: 24 }, ' °C'));
+                h.push(rowT('Видимість', earthEnvData.visibility, { watch: 0, warn: 0, danger: 0 }, ' км'));
+                h.push(rowT('Сон. радіація', c.shortwave_radiation, { watch: 700, warn: 900, danger: 1100 }, ' Вт/м²'));
+                h.push(row('Стан неба', wmoText(c.weather_code)));
+                h.push(row('Схід / Захід', `${(d.sunrise && d.sunrise[0] ? d.sunrise[0].slice(11, 16) : '--')} / ${(d.sunset && d.sunset[0] ? d.sunset[0].slice(11, 16) : '--')}`));
+                h.push(row('День/ніч', c.is_day ? 'день' : 'ніч'));
+                const mn = moonInfo(Date.now());
+                h.push(row('Місяць', `${mn.name} · ${mn.illum}%`));
+                heat.push(heatOf(c.temperature_2m, { watch: 30, warn: 35, danger: 40 }));
+                heat.push(heatOf(c.wind_speed_10m, { watch: 15, warn: 20, danger: 25 }));
+                heat.push(heatOf(c.relative_humidity_2m, { watch: 80, warn: 90, danger: 95 }));
+                heat.push(heatOf(c.pressure_msl, { watch: 1020, warn: 1030, danger: 1040 }));
+                heat.push(heatOf(c.precipitation, { watch: 1, warn: 5, danger: 10 }));
+                heat.push(heatOf(c.cloud_cover, { watch: 70, warn: 90, danger: 100 }));
+                return { html: h.join(''), heat };
+            }
+            return { html: row('Статус', 'open-meteo недоступне (429?)', 'val-danger'), heat: [] };
+        }
 
-audio.onplaying = () => {
-  reconnectAttempts = 0;
-};
+        /* ==================================================================
+           CAT 2 · МІСТА УКРАЇНИ (один multi-location запит)
+           ================================================================== */
+        async function catCities() {
+            const h = [], heat = [];
+            const cities = [
+                { n: 'Київ', lat: 50.45, lon: 30.52 }, { n: 'Львів', lat: 49.84, lon: 24.03 },
+                { n: 'Одеса', lat: 46.48, lon: 30.73 }, { n: 'Харків', lat: 49.99, lon: 36.23 },
+                { n: 'Дніпро', lat: 48.46, lon: 35.04 }, { n: 'Запоріжжя', lat: 50.90, lon: 34.79 }
+            ];
+            const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + cities.map(c => c.lat).join(',') + '&longitude=' + cities.map(c => c.lon).join(',') + '&current=temperature_2m,wind_speed_10m,weather_code&timezone=Europe%2FKyiv';
+            const arr = await fetchChain(url, { src: 'open-meteo-cities' });
+            if (Array.isArray(arr) && arr.length) {
+                arr.forEach((loc, i) => {
+                    const c = loc.current || {};
+                    const name = cities[i] ? cities[i].n : 'місто ' + i;
+                    const cls = getColorClass(c.temperature_2m, { watch: 30, warn: 35, danger: 40 });
+                    h.push(row(name, `${fmtV(c.temperature_2m)}°C / ${fmtV(c.wind_speed_10m, 0)} км/г`, cls));
+                    heat.push(heatOf(c.temperature_2m, { watch: 30, warn: 35, danger: 40 }));
+                });
+                return { html: h.join(''), heat };
+            }
+            return { html: row('Статус', 'open-meteo недоступне', 'val-danger'), heat: [] };
+        }
 
-audio.onwaiting = () => {
-  console.log("Buffering...");
-};
+        /* ==================================================================
+           CAT 3 · ПОВІТРЯ (ENV)
+           ================================================================== */
+        async function catAir() {
+            const h = [], heat = [];
+            const url = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=50.45&longitude=30.52&current=pm10,pm2_5,carbon_monoxide,ozone,european_aqi,nitrogen_dioxide,sulphur_dioxide,aerosol_optical_depth,dust,uv_index,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen,ammonia';
+            const air = await fetchChain(url, { src: 'open-meteo-air' });
+            if (air && air.current) {
+                const a = air.current;
+                earthEnvData.air_quality_pm25 = a.pm2_5 || 15;
+                earthEnvData.co = a.carbon_monoxide ? a.carbon_monoxide / 1000 : 0.4;
+                earthEnvData.no2 = a.nitrogen_dioxide || 25;
+                earthEnvData.o3 = a.ozone || 40;
+                earthEnvData.so2 = a.sulphur_dioxide || 10;
+                earthEnvData.air_quality_aqi = a.european_aqi || 50;
+                earthEnvData.uv_index = a.uv_index || 3;
+                updateHistory(aqiHistory, a.european_aqi || 0);
+                const metrics = [
+                    { label: 'European AQI', value: a.european_aqi, th: { watch: 51, warn: 101, danger: 151 }, u: '' },
+                    { label: 'PM10', value: a.pm10, th: { watch: 46, warn: 121, danger: 196 }, u: ' µg/m³' },
+                    { label: 'PM2.5', value: a.pm2_5, th: { watch: 16, warn: 51, danger: 91 }, u: ' µg/m³' },
+                    { label: 'CO', value: a.carbon_monoxide ? +(a.carbon_monoxide / 1000).toFixed(2) : null, th: { watch: 5, warn: 10, danger: 20 }, u: ' mg/m³' },
+                    { label: 'O3', value: a.ozone, th: { watch: 101, warn: 121, danger: 161 }, u: ' µg/m³' },
+                    { label: 'NO2', value: a.nitrogen_dioxide, th: { watch: 40, warn: 90, danger: 120 }, u: ' µg/m³' },
+                    { label: 'SO2', value: a.sulphur_dioxide, th: { watch: 20, warn: 80, danger: 100 }, u: ' µg/m³' },
+                    { label: 'NH3 (амоніак)', value: a.ammonia, th: { watch: 20, warn: 50, danger: 100 }, u: ' µg/m³' },
+                    { label: 'UV Index', value: a.uv_index, th: { watch: 3, warn: 6, danger: 8 }, u: '' },
+                    { label: 'Пил (dust)', value: a.dust, th: { watch: 50, warn: 100, danger: 200 }, u: ' µg/m³' },
+                    { label: 'Аерозолі (AOD)', value: a.aerosol_optical_depth, th: { watch: 0.4, warn: 0.7, danger: 1.0 }, u: '' },
+                    { label: 'Пилок (береза)', value: a.birch_pollen, th: { watch: 10, warn: 50, danger: 100 }, u: ' gr/m³' },
+                    { label: 'Пилок (злаки)', value: a.grass_pollen, th: { watch: 10, warn: 50, danger: 100 }, u: ' gr/m³' },
+                    { label: 'Пилок (вільха)', value: a.alder_pollen, th: { watch: 10, warn: 50, danger: 100 }, u: ' gr/m³' },
+                    { label: 'Пилок (полин)', value: a.mugwort_pollen, th: { watch: 10, warn: 50, danger: 100 }, u: ' gr/m³' },
+                    { label: 'Пилок (амброзія)', value: a.ragweed_pollen, th: { watch: 10, warn: 50, danger: 100 }, u: ' gr/m³' }
+                ];
+                metrics.forEach(m => {
+                    h.push(rowT(m.label, m.value, m.th, m.u, m.label === 'Аерозолі (AOD)' ? 2 : 1));
+                    heat.push(heatOf(m.value, m.th));
+                });
+                return { html: h.join(''), heat };
+            }
+            return { html: row('Статус', 'air-quality недоступне', 'val-danger'), heat: [] };
+        }
+        /* ==================================================================
+           CAT 4 · КОСМОС (SOLAR) — NOAA SWPC real-time + ISS + Місяць
+           ================================================================== */
+        async function catSpace() {
+            const h = [], heat = [];
+            const [spd, mag, kp1m, kp3h, dst, flare, prot, iss] = await Promise.all([
+                fetchChain('https://services.swpc.noaa.gov/products/summary/solar-wind-speed.json', { src: 'noaa-speed' }),
+                fetchChain('https://services.swpc.noaa.gov/products/summary/solar-wind-mag-field.json', { src: 'noaa-mag' }),
+                fetchChain('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json', { src: 'noaa-kp1m' }),
+                fetchChain('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json', { src: 'noaa-kp' }),
+                fetchChain('https://services.swpc.noaa.gov/products/kyoto-dst.json', { src: 'noaa-dst' }),
+                fetchChain('https://services.swpc.noaa.gov/json/goes/primary/xray-flares-latest.json', { src: 'noaa-xray' }),
+                fetchChain('https://services.swpc.noaa.gov/json/goes/primary/integral-protons-1-day.json', { src: 'noaa-proton' }),
+                fetchChain('https://api.wheretheiss.at/v1/satellites/25544', { src: 'wheretheiss' })
+            ]);
 
-playBtn.onclick = () => {
-  if (!playing) {
-    audio.volume = volume.value;
+            // Solar wind speed (real)
+            let speed = null;
+            if (Array.isArray(spd) && spd.length && spd[0].proton_speed !== undefined) speed = spd[0].proton_speed;
+            if (speed !== null) {
+                realData.solar_wind = clamp01((speed - 250) / 750);
+                updateHistory(solarWindHistory, speed);
+                h.push(rowT('Сонячний вітер', speed, { watch: 500, warn: 700, danger: 900 }, ' км/с'));
+                heat.push(heatOf(speed, { watch: 500, warn: 700, danger: 900 }));
+            } else { h.push(row('Сонячний вітер', '--', 'val-danger')); }
 
-    audio.play().then(() => {
-      playBtn.textContent = "■";
-      playing = true;
-    }).catch(err => {
-      console.warn("Play failed:", err);
-      playBtn.textContent = "▶";
-      playing = false;
-    });
+            // Magnetic field Bt / Bz (real, заміна хардкоду 5.0/-2.5)
+            let bt = null, bz = null;
+            if (Array.isArray(mag) && mag.length && mag[0].bt !== undefined) { bt = mag[0].bt; bz = mag[0].bz_gsm; }
+            if (bt !== null) {
+                solarIndices.bz = bz; solarIndices.bt = bt;
+                realData.magnetic = clamp01(Math.max(-bz, 0) / 20 + (bt > 20 ? (bt - 20) / 30 : 0) + bt / 200);
+                h.push(rowT('Mag Bt', bt, { watch: 10, warn: 20, danger: 35 }, ' nT'));
+                h.push(rowT('Mag Bz (GSM)', bz, { watch: -5, warn: -10, danger: -20 }, ' nT'));
+                heat.push(heatOf(bt, { watch: 10, warn: 20, danger: 35 }));
+                heat.push(heatOf(-bz, { watch: 5, warn: 10, danger: 20 }));
+            } else { h.push(row('Mag Bt / Bz', '--', 'val-danger')); }
 
-  } else {
-    audio.pause();
-    playBtn.textContent = "▶";
-    playing = false;
-  }
-};
+            // Kp 1-minute estimated + 3h
+            let kp1 = null;
+            if (Array.isArray(kp1m) && kp1m.length) {
+                const last = kp1m[kp1m.length - 1];
+                kp1 = last.estimated_kp !== undefined ? last.estimated_kp : (last.kp_index !== undefined ? last.kp_index : null);
+            }
+            if (kp1 !== null) {
+                solarIndices.kp = kp1;
+                h.push(rowT('Kp (1m est)', kp1, { watch: 5, warn: 6, danger: 7 }, ''));
+                heat.push(heatOf(kp1, { watch: 5, warn: 6, danger: 7 }));
+            }
+            if (Array.isArray(kp3h) && kp3h.length) {
+                let shown = 0;
+                for (let i = kp3h.length - 1; i >= 0 && shown < 4; i--) {
+                    const v = parseFloat(kp3h[i].Kp);
+                    if (isNaN(v)) continue;
+                    if (kp1 === null) { solarIndices.kp = v; updateHistory(kpHistory, v); } else if (shown === 0) updateHistory(kpHistory, v);
+                    h.push(rowT('Kp 3h' + (shown ? ' T-' + shown : ''), v, { watch: 5, warn: 6, danger: 7 }, ''));
+                    heat.push(heatOf(v, { watch: 5, warn: 6, danger: 7 }));
+                    shown++;
+                }
+            }
 
-// ================= STARS =================
-const s = document.getElementById("stars");
-const ctx = s.getContext("2d");
+            // Dst
+            if (Array.isArray(dst) && dst.length) {
+                const lastDst = parseFloat(dst[dst.length - 1].dst) || 0;
+                solarIndices.dst = lastDst;
+                h.push(rowT('Dst індекс', lastDst, { watch: -50, warn: -100, danger: -200 }, ' nT'));
+                heat.push(heatOf(-lastDst, { watch: 50, warn: 100, danger: 200 }));
+            }
 
-let W, H, stars = [];
+            // X-ray flare class (реальне поле current_class, не flux/class_type)
+            if (Array.isArray(flare) && flare.length) {
+                const f = flare[0];
+                const cls = f.current_class || '--';
+                const level = cls.charAt(0);
+                const lvlCls = level === 'X' ? 'val-danger' : (level === 'M' ? 'val-warn' : (level === 'C' ? 'val-watch' : 'val-safe'));
+                solarIndices.xray = Math.log10(Math.max(1e-9, (level === 'X' ? 1e-4 : level === 'M' ? 1e-5 : level === 'C' ? 1e-6 : level === 'B' ? 1e-7 : 1e-8) * (parseFloat(cls.slice(1)) || 1)));
+                h.push(row('X-ray спалах', `${cls} · ratio ${fmtV(f.current_ratio, 2)}`, lvlCls));
+                h.push(row('X-ray час', f.time_tag ? String(f.time_tag).slice(0, 16).replace('T', ' ') : '--'));
+                heat.push(heatOf(solarIndices.xray, { watch: -5, warn: -4.5, danger: -4 }));
+            }
 
-function resize() {
-  W = s.width = innerWidth;
-  H = s.height = innerHeight;
+            // Proton flux >= 10 MeV
+            if (Array.isArray(prot) && prot.length) {
+                const p10 = prot.filter(r => r.energy === '>=10 MeV').pop();
+                if (p10) {
+                    solarIndices.proton = p10.flux;
+                    h.push(rowT('Протони >=10MeV', p10.flux, { watch: 10, warn: 100, danger: 1000 }, ' pfu', 2));
+                    heat.push(heatOf(p10.flux, { watch: 10, warn: 100, danger: 1000 }));
+                }
+            }
 
-  stars = Array.from({length: 160}, () => ({
-    x: Math.random() * W,
-    y: Math.random() * H,
-    z: Math.random() * W
-  }));
-}
+            // ISS
+            if (iss && iss.latitude !== undefined) {
+                h.push(row('ISS позиція', `${fmtV(iss.latitude, 2)}° / ${fmtV(iss.longitude, 2)}°`));
+                h.push(rowT('ISS висота', iss.altitude, { watch: 430, warn: 450, danger: 470 }, ' км', 0));
+                h.push(row('ISS швидкість', `${fmtV(iss.velocity, 0)} км/г`));
+            }
 
-resize();
-addEventListener("resize", resize);
+            // Moon (локальний розрахунок, без API)
+            const mn = moonInfo(Date.now());
+            h.push(row('Фаза Місяця', `${mn.name} · освітленість ${mn.illum}% · вік ${mn.age.toFixed(1)}д`));
 
-function draw() {
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0,0,W,H);
-  ctx.fillStyle = "#4dd2ff";
+            return { html: h.join(''), heat };
+        }
 
-  stars.forEach(st => {
-    st.z -= 0.2;
+        /* ==================================================================
+           CAT 5 · ГЕОМАГНІТНИЙ ПРОГНОЗ + АВРОРА + F10.7 + SSN
+           ================================================================== */
+        async function catGeo() {
+            const h = [], heat = [];
+            const [kpf, f107, cyc, ov] = await Promise.all([
+                fetchChain('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json', { src: 'noaa-kpfc' }),
+                fetchChain('https://services.swpc.noaa.gov/products/summary/10cm-flux.json', { src: 'noaa-f107' }),
+                fetchChain('https://services.swpc.noaa.gov/json/solar-cycle/observed-solar-cycle-indices.json', { src: 'noaa-cycle' }),
+                fetchChain('https://services.swpc.noaa.gov/json/ovation_aurora_latest.json', { src: 'noaa-aurora' })
+            ]);
 
-    if (st.z <= 0) st.z = W;
+            if (Array.isArray(kpf) && kpf.length) {
+                const now = Date.now();
+                const fut = kpf.filter(r => r.kp !== undefined && new Date(r.time_tag).getTime() > now - 3600e3).slice(0, 8);
+                const vals = fut.map(r => parseFloat(r.kp)).filter(v => !isNaN(v));
+                if (vals.length) {
+                    const mx = Math.max(...vals);
+                    const th = { watch: 5, warn: 6, danger: 7 };
+                    h.push(rowT('Kp прогноз 24h max', mx, th, ''));
+                    heat.push(heatOf(mx, th));
+                    const scale = mx >= 7 ? 'strong storm (G3+)' : (mx >= 6 ? 'moderate storm (G2)' : (mx >= 5 ? 'minor storm (G1)' : 'спокійно'));
+                    h.push(row('Магніт. бурі', scale, getColorClass(mx, th)));
+                    h.push(row('Kp по 3г', vals.map(v => v.toFixed(0)).join(' ')));
+                }
+            }
 
-    const k = 128 / st.z;
-    const x = (st.x - W/2) * k + W/2;
-    const y = (st.y - H/2) * k + H/2;
+            if (Array.isArray(f107) && f107.length && f107[0].flux !== undefined) {
+                solarIndices.f107 = f107[0].flux;
+                h.push(rowT('F10.7 потік', f107[0].flux, { watch: 150, warn: 200, danger: 300 }, ' sfu', 0));
+                heat.push(heatOf(f107[0].flux, { watch: 150, warn: 200, danger: 300 }));
+            }
 
-    if (x > 0 && x < W && y > 0 && y < H) {
-      const size = (1 - st.z / W) * 2;
-      ctx.fillRect(x, y, size, size);
-    }
-  });
+            if (Array.isArray(cyc) && cyc.length) {
+                let ssn = null;
+                for (let i = cyc.length - 1; i >= 0; i--) {
+                    const v = cyc[i].observed_swpc_ssn;
+                    if (v !== undefined && v !== null && v >= 0) { ssn = v; break; }
+                }
+                if (ssn !== null) {
+                    solarIndices.ssn = ssn;
+                    h.push(rowT('SSN (сон. плями)', ssn, { watch: 100, warn: 150, danger: 200 }, '', 0));
+                    heat.push(heatOf(ssn, { watch: 100, warn: 150, danger: 200 }));
+                }
+            }
 
-  requestAnimationFrame(draw);
-}
+            // Aurora probability над Києвом (OVATION MultiPoint: [lon, lat, value] x 65160)
+            if (ov && Array.isArray(ov.coordinates) && ov.coordinates.length) {
+                let prob = null, bestD = 1e9;
+                for (const p of ov.coordinates) {
+                    if (!Array.isArray(p) || p.length < 3) continue;
+                    const d = (p[0] - 30.52) ** 2 + (p[1] - 50.45) ** 2;
+                    if (d < bestD) { bestD = d; prob = parseFloat(p[2]); }
+                }
+                if (prob !== null && !isNaN(prob) && bestD < 9) {
+                    auroraKyiv = prob;
+                    h.push(rowT('Аврора (Київ)', prob, { watch: 15, warn: 30, danger: 50 }, ' %', 0));
+                    heat.push(heatOf(prob, { watch: 15, warn: 30, danger: 50 }));
+                    h.push(row('Аврора знімок', `forecast ${ov['Forecast Time'] ? String(ov['Forecast Time']).slice(11, 16) : '--'} UTC`, 'muted'));
+                }
+            }
+            return { html: h.join('') || row('Статус', 'немає даних прогнозу', 'val-danger'), heat };
+        }
 
-draw();
+        /* ==================================================================
+           CAT 6 · ВОДА (GLOBAL) — 6 точок паралельно
+           ================================================================== */
+        async function catWater() {
+            const h = [], heat = [];
+            const points = [
+                { name: 'Чорне море', lat: 43.0, lon: 34.0 },
+                { name: 'Азовське море', lat: 46.1, lon: 36.6 },
+                { name: 'Балтійське', lat: 56.0, lon: 20.0 },
+                { name: 'Середземне', lat: 35.0, lon: 18.0 },
+                { name: 'Пн. Атлантика', lat: 45.0, lon: -30.0 },
+                { name: 'Пацифіка', lat: 20.0, lon: -155.0 }
+            ];
+            const results = await Promise.all(points.map(p =>
+                fetchChain(`https://marine-api.open-meteo.com/v1/marine?latitude=${p.lat}&longitude=${p.lon}&current=wave_height,wave_period,wave_direction,sea_surface_temperature`, { src: 'marine-' + p.lat })
+            ));
+            let any = false, sstSum = 0, sstN = 0;
+            results.forEach((w, i) => {
+                const c = w && w.current;
+                if (c && (c.sea_surface_temperature !== null || c.wave_height !== null)) {
+                    any = true;
+                    const sst = c.sea_surface_temperature, wh = c.wave_height;
+                    const cls = getColorClass(sst, { watch: 25, warn: 30, danger: 32 });
+                    h.push(row(points[i].name, `${fmtV(sst)}°C / хвилі ${fmtV(wh, 1)}м ${c.wave_period ? '· ' + fmtV(c.wave_period, 0) + 'с' : ''}`, cls));
+                    heat.push(heatOf(sst, { watch: 25, warn: 30, danger: 32 }));
+                    heat.push(heatOf(wh, { watch: 1.5, warn: 3, danger: 5 }));
+                    if (sst) { sstSum += sst; sstN++; }
+                }
+            });
+            if (any) { realData.ocean = clamp01(sstN ? (sstSum / sstN - 5) / 25 : 0.5); return { html: h.join(''), heat }; }
+            return { html: row('Статус', 'marine api недоступне', 'val-danger'), heat: [] };
+        }
 
-// ================= MAGNETIC STORM =================
-const magnetLink = document.getElementById("magnetLab");
-const KP_API = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json";
+        /* ==================================================================
+           MARKET CORE · Yahoo Finance через проксі-ланцюг (v8 chart)
+           ================================================================== */
+        async function yahooQuote(symbol) {
+            for (let attempt = 0; attempt < 3; attempt++) {
+                const dat = await fetchChain(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`, { direct: false, src: 'yahoo-finance', rotate: attempt });
+                if (dat && dat.chart && dat.chart.result && dat.chart.result[0] && dat.chart.result[0].meta) {
+                    const m = dat.chart.result[0].meta;
+                    if (m.regularMarketPrice) return { price: m.regularMarketPrice, prev: m.chartPreviousClose || m.previousClose || 0 };
+                }
+                if (attempt < 2) await new Promise(r => setTimeout(r, 700));
+            }
+            return null;
+        }
+        async function yahooPool(list, render) {
+            const out = new Array(list.length);
+            let i = 0;
+            const workers = Array(Math.min(2, list.length)).fill().map(async () => {
+                while (i < list.length) {
+                    const idx = i++;
+                    out[idx] = await render(list[idx], await yahooQuote(list[idx].symbol));
+                }
+            });
+            await Promise.all(workers);
+            return out.filter(Boolean).join('');
+        }
+        function quoteRow(name, q, th, digits, heat) {
+            if (!q || !q.price) return row(name, '--', 'val-danger');
+            heat.push(heatOf(q.price, th));
+            const cls = getColorClass(q.price, th);
+            return `<div class="row"><span class="label">${name} </span><span class="val ${cls}">${fmtV(q.price, digits)}${deltaHtml(q.price, q.prev)}</span></div>`;
+        }
 
-async function checkMagneticStorm() {
-  try {
-    const res = await fetch(KP_API, { cache: "no-store" });
-    const data = await res.json();
-    const last = data[data.length - 1];
+        /* ==================================================================
+           CAT 7 · ЕНЕРГІЯ
+           ================================================================== */
+        async function catEnergy() {
+            const h = [], heat = [];
+            const list = [
+                { symbol: 'CL=F', name: 'WTI нафта', th: { watch: 75, warn: 85, danger: 95 } },
+                { symbol: 'BZ=F', name: 'Brent нафта', th: { watch: 80, warn: 90, danger: 100 } },
+                { symbol: 'NG=F', name: 'Газ (Nat.Gas)', th: { watch: 3, warn: 4, danger: 5 } },
+                { symbol: 'GC=F', name: 'Золото', th: { watch: 2100, warn: 2200, danger: 2300 } },
+                { symbol: 'SI=F', name: 'Срібло', th: { watch: 26, warn: 29, danger: 32 } },
+                { symbol: 'HG=F', name: 'Мідь', th: { watch: 4.2, warn: 4.6, danger: 5.0 } },
+                { symbol: 'PL=F', name: 'Платина', th: { watch: 1000, warn: 1200, danger: 1400 } },
+                { symbol: 'HO=F', name: 'Опалюв. масло', th: { watch: 2.6, warn: 3.2, danger: 3.8 } },
+                { symbol: 'RB=F', name: 'Бензин RBOB', th: { watch: 2.2, warn: 2.8, danger: 3.4 } }
+            ];
+            const html = await yahooPool(list, (c, q) => quoteRow(c.name, q, c.th, 2, heat));
+            const wti = list.findIndex(x => x.symbol === 'CL=F');
+            return { html: html || row('Статус', 'yahoo через проксі недоступний', 'val-danger'), heat };
+        }
 
-    const kp = parseFloat(last.Kp);
+        /* ==================================================================
+           CAT 8 · АГРО
+           ================================================================== */
+        async function catAgro() {
+            const h = [], heat = [];
+            const list = [
+                { symbol: 'ZC=F', name: 'Кукурудза', th: { watch: 450, warn: 500, danger: 600 } },
+                { symbol: 'ZW=F', name: 'Пшениця', th: { watch: 600, warn: 700, danger: 800 } },
+                { symbol: 'ZS=F', name: 'Соя', th: { watch: 1200, warn: 1300, danger: 1400 } },
+                { symbol: 'KC=F', name: 'Кава', th: { watch: 180, warn: 220, danger: 250 } },
+                { symbol: 'SB=F', name: 'Цукор', th: { watch: 20, warn: 24, danger: 28 } },
+                { symbol: 'CC=F', name: 'Какао', th: { watch: 8000, warn: 10000, danger: 12000 } },
+                { symbol: 'CT=F', name: 'Бавовна', th: { watch: 80, warn: 95, danger: 110 } },
+                { symbol: 'ZR=F', name: 'Рис', th: { watch: 18, warn: 21, danger: 24 } }
+            ];
+            const html = await yahooPool(list, (c, q) => quoteRow(c.name, q, c.th, 2, heat));
+            return { html: html || row('Статус', 'yahoo через проксі недоступний', 'val-danger'), heat };
+        }
 
-    if (kp >= 5) {
-      magnetLink.classList.add("magnet-storm");
-      magnetLink.title = `GEOMAGNETIC STORM · Kp=${kp}`;
-    } else {
-      magnetLink.classList.remove("magnet-storm");
-      magnetLink.title = `Geomagnetic calm · Kp=${kp}`;
-    }
+        /* ==================================================================
+           CAT 9 · ІНДІКСИ РИНКІВ
+           ================================================================== */
+        async function catIndices() {
+            const h = [], heat = [];
+            const list = [
+                { symbol: '^GSPC', name: 'S&P 500' },
+                { symbol: '^IXIC', name: 'NASDAQ' },
+                { symbol: '^DJI', name: 'Dow Jones' },
+                { symbol: '^GDAXI', name: 'DAX (DE)' },
+                { symbol: '^FTSE', name: 'FTSE 100 (UK)' },
+                { symbol: '^N225', name: 'Nikkei 225 (JP)' }
+            ];
+            const html = await yahooPool(list, (c, q) => quoteRow(c.name, q, null, 2, heat));
+            return { html: html || row('Статус', 'yahoo через проксі недоступний', 'val-danger'), heat };
+        }
+        /* ==================================================================
+           CAT 10 · ЗЕМЛЕТРУСИ — USGS (all_hour + 4.5_week)
+           ================================================================== */
+        async function catQuakes() {
+            const h = [], heat = [];
+            const [hour, week45] = await Promise.all([
+                fetchChain('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson', { src: 'usgs-hour' }),
+                fetchChain('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson', { src: 'usgs-4.5' })
+            ]);
+            if (hour && Array.isArray(hour.features)) {
+                const feats = hour.features;
+                quakeCount = feats.length;
+                let mx = 0, mxPlace = '';
+                feats.forEach(q => { const m = q.properties.mag || 0; if (m > mx) { mx = m; mxPlace = (q.properties.place || '').slice(0, 26); } });
+                quakeMax = mx;
+                realData.seismic = clamp01(mx / 6);
+                h.push(rowT('Подій за годину', quakeCount, { watch: 15, warn: 25, danger: 40 }, '', 0));
+                h.push(rowT('Максимум', mx, { watch: 4, warn: 5, danger: 6 }, ` ${mxPlace}`, 1));
+                heat.push(heatOf(quakeCount, { watch: 15, warn: 25, danger: 40 }));
+                heat.push(heatOf(mx, { watch: 4, warn: 5, danger: 6 }));
+                feats.slice(0, 8).forEach(q => {
+                    const mag = q.properties.mag || 0;
+                    const place = (q.properties.place || 'Unknown').substring(0, 22);
+                    h.push(row(`M${fmtV(mag, 1)}`, place, getColorClass(mag, { watch: 4, warn: 5, danger: 6 })));
+                    heat.push(heatOf(mag, { watch: 4, warn: 5, danger: 6 }));
+                });
+            }
+            if (week45 && Array.isArray(week45.features)) {
+                const day = Date.now() - 24 * 3600e3;
+                const strong = week45.features.filter(q => new Date(q.properties.time).getTime() > day && (q.properties.mag || 0) >= 4.5)
+                    .sort((a, b) => (b.properties.mag || 0) - (a.properties.mag || 0)).slice(0, 3);
+                strong.forEach(q => {
+                    const mag = q.properties.mag || 0;
+                    const place = (q.properties.place || 'Unknown').substring(0, 22);
+                    h.push(row(`M${fmtV(mag, 1)} 24h`, place, getColorClass(mag, { watch: 5, warn: 6, danger: 7 })));
+                    heat.push(heatOf(mag, { watch: 5, warn: 6, danger: 7 }));
+                });
+            }
+            if (!h.length) return { html: row('Статус', 'usgs недоступне', 'val-danger'), heat: [] };
+            return { html: h.join(''), heat };
+        }
 
-  } catch (err) {
-    console.warn("Magnetic data unavailable", err);
-  }
-}
+        /* ==================================================================
+           CAT 11 · CRYPTO & MARKET — CoinGecko + Fear&Greed + Global
+           ================================================================== */
+        const COIN_NAMES = { bitcoin: 'BTC', ethereum: 'ETH', solana: 'SOL', ripple: 'XRP', cardano: 'ADA', binancecoin: 'BNB', dogecoin: 'DOGE', 'the-open-network': 'TON', tron: 'TRX' };
+        async function catCrypto() {
+            const h = [], heat = [];
+            const ids = 'bitcoin,ethereum,solana,ripple,cardano,binancecoin,dogecoin,the-open-network,tron';
+            const [prices, fng, glob] = await Promise.all([
+                fetchChain(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`, { src: 'coingecko' }),
+                fetchChain('https://api.alternative.me/fng/?limit=1', { src: 'feargreed' }),
+                fetchChain('https://api.coingecko.com/api/v3/global', { src: 'coingecko-global' })
+            ]);
+            let got = false;
+            const validCoins = prices ? Object.keys(prices).filter(k => prices[k] && typeof prices[k].usd === 'number') : [];
+            if (validCoins.length) {
+                got = true;
+                validCoins.forEach(k => {
+                    const price = prices[k].usd;
+                    const change = prices[k].usd_24h_change || 0;
+                    if (k === 'bitcoin') updateHistory(btcHistory, price);
+                    let cls = 'val-safe';
+                    if (Math.abs(change) > 10) cls = 'val-danger';
+                    else if (Math.abs(change) > 5) cls = 'val-warn';
+                    h.push(row(COIN_NAMES[k] || k.toUpperCase(), `${price} $ <span class="${change >= 0 ? 'delta-up' : 'delta-down'}">(${change >= 0 ? '+' : ''}${change.toFixed(1)}%)</span>`, cls));
+                    heat.push(heatOf(Math.abs(change), { watch: 5, warn: 10, danger: 15 }));
+                });
+            } else {
+                const bin = await fetchChain('https://api.binance.com/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22,%22SOLUSDT%22,%22XRPUSDT%22,%22ADAUSDT%22,%22BNBUSDT%22,%22DOGEUSDT%22%5D', { src: 'binance' });
+                if (Array.isArray(bin) && bin.length) {
+                    got = true;
+                    h.push(row('Статус', 'coingecko 429 → binance fallback', 'val-watch'));
+                    bin.forEach(b => {
+                        if (!b || !b.symbol || !b.lastPrice) return;
+                        const name = b.symbol.replace('USDT', '');
+                        const ch = parseFloat(b.priceChangePercent) || 0;
+                        if (name === 'BTC') updateHistory(btcHistory, parseFloat(b.lastPrice));
+                        const cls = Math.abs(ch) > 10 ? 'val-danger' : (Math.abs(ch) > 5 ? 'val-warn' : 'val-safe');
+                        h.push(row(name, `${b.lastPrice} $ <span class="${ch >= 0 ? 'delta-up' : 'delta-down'}">(${ch >= 0 ? '+' : ''}${ch.toFixed(1)}%)</span>`, cls));
+                        heat.push(heatOf(Math.abs(ch), { watch: 5, warn: 10, danger: 15 }));
+                    });
+                }
+            }
+            if (fng && fng.data && fng.data[0]) {
+                const v = parseInt(fng.data[0].value);
+                const clsUa = { 'Extreme Fear': 'Екстрим страх', 'Fear': 'Страх', 'Neutral': 'Нейтрально', 'Greed': 'Жадібність', 'Extreme Greed': 'Екстрим жадібність' };
+                const label = clsUa[fng.data[0].value_classification] || fng.data[0].value_classification;
+                const cls = v <= 25 ? 'val-danger' : (v <= 45 ? 'val-warn' : (v <= 65 ? 'val-safe' : (v <= 80 ? 'val-watch' : 'val-warn')));
+                h.push(row('Fear & Greed', `${v} · ${label}`, cls));
+                heat.push(heatOf(v, { watch: 75, warn: 85, danger: 95 }));
+            }
+            if (glob && glob.data) {
+                const mc = glob.data.total_market_cap ? glob.data.total_market_cap.usd : null;
+                const chg = glob.data.market_cap_change_percentage_24h_usd;
+                const dom = glob.data.market_cap_percentage ? glob.data.market_cap_percentage.btc : null;
+                if (mc) {
+                    const t = (mc / 1e12).toFixed(3);
+                    h.push(row('Кап. крипто ринку', `${t} трлн $ ${chg !== undefined ? `<span class="${chg >= 0 ? 'delta-up' : 'delta-down'}">(${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%)</span>` : ''}`));
+                }
+                if (dom) h.push(row('BTC домінування', `${dom.toFixed(1)}%`));
+            }
+            if (!got) return { html: row('Статус', 'coingecko+binance недоступні', 'val-danger'), heat: [] };
+            return { html: h.join(''), heat };
+        }
 
-checkMagneticStorm();
-setInterval(checkMagneticStorm, 10 * 60 * 1000);
+        /* ==================================================================
+           CAT 12 · ВАЛЮТИ — Coinbase interbank + NBU офіційний курс
+           ================================================================== */
+        async function catFx() {
+            const h = [], heat = [];
+            const [cb, nbu] = await Promise.all([
+                fetchChain('https://api.coinbase.com/v2/exchange-rates?currency=USD', { src: 'coinbase' }),
+                fetchChain('https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json', { src: 'nbu' })
+            ]);
+            let got = false;
+            if (cb && cb.data && cb.data.rates) {
+                got = true;
+                const r = cb.data.rates;
+                ['EUR', 'GBP', 'JPY', 'UAH', 'PLN', 'CHF', 'CNY', 'CAD'].forEach(c => {
+                    const val = parseFloat(r[c]);
+                    if (!isNaN(val)) {
+                        h.push(row(`USD/${c}`, val.toFixed(2), 'val-safe'));
+                        heat.push(heatOf(val, null));
+                    }
+                });
+            } else {
+                const er = await fetchChain('https://open.er-api.com/v6/latest/USD', { src: 'er-api' });
+                if (er && er.rates) {
+                    got = true;
+                    h.push(row('Статус', 'coinbase → er-api fallback', 'val-watch'));
+                    ['EUR', 'GBP', 'JPY', 'UAH', 'PLN', 'CHF', 'CNY', 'CAD'].forEach(c => {
+                        const val = parseFloat(er.rates[c]);
+                        if (!isNaN(val)) h.push(row(`USD/${c}`, val.toFixed(2), 'val-safe'));
+                    });
+                }
+            }
+            if (Array.isArray(nbu) && nbu.length) {
+                got = true;
+                const want = { USD: null, EUR: null, PLN: null, GBP: null, CHF: null };
+                nbu.forEach(r => { if (want[r.cc] !== undefined) want[r.cc] = r; });
+                let date = '';
+                Object.keys(want).forEach(cc => {
+                    const r = want[cc];
+                    if (r) {
+                        date = r.exchangedate || date;
+                        const cls = cc === 'UAH' || cc === 'USD' || cc === 'EUR' ? 'val-watch' : 'val-safe';
+                        h.push(row(`NBU ${cc}/UAH`, r.rate.toFixed(2), cls, ' <span class="tag">official</span>'));
+                        if (cc === 'USD' || cc === 'EUR') heat.push(heatOf(r.rate, { watch: 45, warn: 50, danger: 60 }));
+                    }
+                });
+                if (date) h.push(row('NBU дата', date, 'muted'));
+            }
+            if (!got) return { html: row('Статус', 'валютні джерела недоступні', 'val-danger'), heat: [] };
+            return { html: h.join(''), heat };
+        }
 
-// ================= LINKS =================
-function openSocialLive() {
-  window.open("https://lavandaaudit.github.io/lavanda.soft/", "_blank");
-}
+        /* ==================================================================
+           CAT 13 · ДЖЕРЕЛА / ПРОКСІ · СТАТУС (live health монітор)
+           ================================================================== */
+        async function catSources() {
+            const h = [];
+            h.push(row('Проксі-ланцюг', PROXIES.map(p => p.name).join(' → ')));
+            PROXIES.forEach(p => {
+                const s = proxyStats[p.name];
+                const st = s.ok === true ? 'ok' : (s.ok === false ? `fail x${s.fails}` : 'не тестоване');
+                const cls = s.ok === true ? 'val-safe' : (s.ok === false ? 'val-danger' : 'muted');
+                const act = p.name === activeProxy ? ' <span class="tag">active</span>' : '';
+                h.push(row(`proxy: ${p.name}`, `${st}${s.ms ? ' · ' + s.ms + 'ms' : ''}${s.last ? ' · ' + agoStr(s.last) : ''}${act}`, cls));
+            });
+            const names = Object.keys(srcStats).sort();
+            let okN = 0;
+            names.forEach(n => {
+                const s = srcStats[n];
+                if (s.ok) okN++;
+                const cls = s.ok ? 'val-safe' : 'val-danger';
+                const via = s.via === 'direct' ? '' : ` <span class="tag">${s.via}</span>`;
+                h.push(row(n, `${s.ok ? 'ok' : 'FAIL'} · ${s.ms}ms · ${agoStr(s.last)}${via}${!s.ok && s.err ? ' · ' + s.err : ''}`, cls));
+            });
+            h.unshift(row('Підсумок', `${okN}/${names.length} джерел онлайн`, okN === names.length ? 'val-safe' : 'val-watch'));
+            return { html: h.join(''), heat: [] };
+        }
 
-function openCriptoLabLive() {
-  window.open("https://lavandaaudit.github.io/ibonarium.economy/", "_blank");
-}
+        /* ==================================================================
+           CANVAS ART · графіка (топологія-компас, графіки, стрес-індекси)
+           ================================================================== */
+        function drawGraphHelper(title, history, mx, my, w, h, color, maxVal, unit) {
+            ctx.save(); ctx.translate(mx, my);
+            ctx.strokeStyle = 'rgba(180,180,180,0.15)'; ctx.lineWidth = 1;
+            for (let i = 0; i <= 5; i++) {
+                let y = i * h / 5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                let x = i * w / 5; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            ctx.fillStyle = color; ctx.font = '10px Courier New'; ctx.fillText(title, 0, -5);
+            if (history.length > 1) {
+                ctx.beginPath();
+                history.forEach((v, i) => {
+                    const x = i * (w / (HISTORY_LIMIT - 1));
+                    const y = h - (v / maxVal) * h;
+                    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                });
+                ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.stroke();
+                const lastV = history[history.length - 1];
+                const lastX = (history.length - 1) * (w / (HISTORY_LIMIT - 1));
+                const lastY = h - (lastV / maxVal) * h;
+                ctx.beginPath(); ctx.arc(lastX, lastY, 3, 0, 6.28); ctx.fillStyle = '#fff'; ctx.fill();
+                ctx.fillStyle = color; ctx.fillText(lastV.toFixed(1) + (unit || ''), w + 5, lastY + 4);
+            }
+            ctx.restore();
+        }
 
-function openIbonariumTV() {
-  window.open("https://lavandaaudit.github.io/Ibonarium.world.radio.tv/", "_blank");
-}
+        function drawCombinedGrid() {
+            if (canvas.width < 900) return;
+            const w = 180, h = 100, mx = canvas.width - w - 20, my = 80;
+            ctx.save(); ctx.translate(mx, my);
+            ctx.strokeStyle = 'rgba(180,180,180,0.15)'; ctx.lineWidth = 1;
+            for (let i = 0; i <= 5; i++) {
+                let y = i * h / 5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                let x = i * w / 5; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            ctx.fillStyle = 'rgba(0,255,180,0.8)'; ctx.font = '10px Courier New'; ctx.fillText('MAIN INDICES', 0, -5);
+            const keys = Object.keys(realData).filter(k => k !== 'chaos');
+            ctx.beginPath(); let f = true;
+            keys.forEach((k, i) => {
+                const v = realData[k]; const x = i * (w / (keys.length - 1)); const y = h - v * h;
+                f ? ctx.moveTo(x, y) : ctx.lineTo(x, y); f = false;
+            });
+            ctx.strokeStyle = 'rgba(0,255,180,0.7)'; ctx.lineWidth = 1.8; ctx.stroke();
+            keys.forEach((k, i) => {
+                const v = realData[k]; const x = i * (w / (keys.length - 1)); const y = h - v * h;
+                ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.28); ctx.fillStyle = 'rgba(0,255,180,0.9)'; ctx.fill();
+            });
+            ctx.restore();
+        }
 
-function openSolarStability() {
-  window.open("https://lavandaaudit.github.io/human.stability.calendar/", "_blank");
-}
+        function drawSolarGrid() {
+            if (canvas.width < 900) return;
+            const w = 180, h = 100, mx = canvas.width - w - 20, my = 220;
+            ctx.save(); ctx.translate(mx, my);
+            ctx.strokeStyle = 'rgba(255,180,0,0.15)'; ctx.lineWidth = 1;
+            for (let i = 0; i <= 5; i++) {
+                let y = i * h / 5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                let x = i * w / 5; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            ctx.fillStyle = 'rgba(255,220,80,0.8)'; ctx.font = '10px Courier New'; ctx.fillText('SOLAR INDICES', 0, -5);
+            const keys = Object.keys(solarIndices);
+            ctx.beginPath(); let f = true;
+            keys.forEach((k, i) => {
+                let v = solarIndices[k] === null ? 0 : solarIndices[k];
+                if (k === 'f107') v /= 250; else if (k === 'kp') v /= 9; else if (k === 'dst') v = (v + 100) / 200;
+                else if (k === 'proton' || k === 'electron') v = Math.log10(v + 1) / 5;
+                else if (k === 'xray') v = (v + 8) / 6; else v /= 100;
+                v = Math.max(0, Math.min(1, v));
+                const x = i * (w / (keys.length - 1)); const y = h - v * h;
+                f ? ctx.moveTo(x, y) : ctx.lineTo(x, y); f = false;
+            });
+            ctx.strokeStyle = 'rgba(255,220,80,0.7)'; ctx.lineWidth = 1.8; ctx.stroke();
+            keys.forEach((k, i) => {
+                let v = solarIndices[k] === null ? 0 : solarIndices[k];
+                if (k === 'f107') v /= 250; else if (k === 'kp') v /= 9; else if (k === 'dst') v = (v + 100) / 200;
+                else if (k === 'proton' || k === 'electron') v = Math.log10(v + 1) / 5;
+                else if (k === 'xray') v = (v + 8) / 6; else v /= 100;
+                v = Math.max(0, Math.min(1, v));
+                const x = i * (w / (keys.length - 1)); const y = h - v * h;
+                ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.28); ctx.fillStyle = 'rgba(255,220,80,0.9)'; ctx.fill();
+            });
+            ctx.restore();
+        }
 
-function openIModular01() {
-  window.open("https://lavandaaudit.github.io/synthesizer/", "_blank");
-}
+        function drawEarthEnvGrid() {
+            if (canvas.width < 900) return;
+            const w = 180, h = 100, mx = canvas.width - w - 20, my = 360;
+            ctx.save(); ctx.translate(mx, my);
+            ctx.strokeStyle = 'rgba(80,255,220,0.15)'; ctx.lineWidth = 1;
+            for (let i = 0; i <= 5; i++) {
+                let y = i * h / 5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+                let x = i * w / 5; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            ctx.fillStyle = 'rgba(80,255,220,0.8)'; ctx.font = '10px Courier New'; ctx.fillText('EARTH ENV', 0, -5);
+            const keys = Object.keys(earthEnvData);
+            ctx.beginPath(); let f = true;
+            keys.forEach((k, i) => {
+                let v = earthEnvData[k];
+                if (k.includes('pm')) v /= 100; else if (k.includes('aqi')) v /= 200; else if (k === 'co') v /= 1; else if (k === 'uv') v /= 10; else if (k === 'humidity') v /= 100; else if (k === 'visibility') v /= 30;
+                v = Math.max(0, Math.min(1, v));
+                const x = i * (w / (keys.length - 1)); const y = h - v * h;
+                f ? ctx.moveTo(x, y) : ctx.lineTo(x, y); f = false;
+            });
+            ctx.strokeStyle = 'rgba(80,255,220,0.7)'; ctx.lineWidth = 1.8; ctx.stroke();
+            keys.forEach((k, i) => {
+                let v = earthEnvData[k];
+                if (k.includes('pm')) v /= 100; else if (k.includes('aqi')) v /= 200; else if (k === 'co') v /= 1; else if (k === 'uv') v /= 10; else if (k === 'humidity') v /= 100; else if (k === 'visibility') v /= 30;
+                v = Math.max(0, Math.min(1, v));
+                const x = i * (w / (keys.length - 1)); const y = h - v * h;
+                ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.28); ctx.fillStyle = 'rgba(80,255,220,0.9)'; ctx.fill();
+            });
+            ctx.restore();
+        }
 
-function openIModularXIII() {
-  window.open("https://lavandaaudit.github.io/musicaa_XIII/", "_blank");
-}
+        function drawStressGrids() {
+            if (canvas.width < 900) return;
+            const w = 180; const mx = canvas.width - w - 20; const my = 500;
+            ctx.save(); ctx.translate(mx, my);
+            ctx.fillStyle = 'rgba(0,170,255,0.8)'; ctx.font = '10px Courier New'; ctx.fillText('SECTOR STRESS INDEX', 0, -10);
+            const sectors = [
+                { l: 'GEOSPHERE', v: realData.seismic },
+                { l: 'MAGNETOSPHERE', v: realData.magnetic },
+                { l: 'ATMOSPHERE', v: realData.atmosphere_wind },
+                { l: 'BIOSPHERE', v: earthEnvData.air_quality_aqi / 200 },
+                { l: 'HELIOSPHERE', v: realData.solar_wind },
+                { l: 'STABILITY', v: 1 - realData.chaos }
+            ];
+            sectors.forEach((s, i) => {
+                const y = i * 20; const val = Math.max(0.05, Math.min(1, s.v));
+                ctx.fillStyle = 'rgba(100,200,255,0.6)'; ctx.font = '8px Courier New'; ctx.fillText(s.l, 0, y + 8);
+                ctx.fillStyle = 'rgba(0,40,60,0.4)'; ctx.fillRect(0, y + 10, w, 4);
+                const color = s.v > 0.7 ? 'rgba(255,50,50,0.8)' : (s.v > 0.4 ? 'rgba(255,200,50,0.8)' : 'rgba(0,255,150,0.8)');
+                ctx.fillStyle = color; ctx.fillRect(0, y + 10, w * val, 4);
+                ctx.fillStyle = color; ctx.fillText((val * 100).toFixed(0) + '%', w + 5, y + 14);
+            });
+            ctx.restore();
+        }
 
-function openMagnetLab() {
-  window.open("https://lavandaaudit.github.io/Geospace-Activity/", "_blank");
-}
+        // --- COMPASS TOPOLOGY VISUALIZER ---
+        function drawSystemTopology() {
+            const breathScale = 1 + Math.sin(t * 0.5) * 0.04;
+            const r = Math.min(canvas.width, canvas.height) * 0.18 * breathScale;
+            const cx = canvas.width / 2 + (canvas.width > 900 ? 50 : 0);
+            const cy = canvas.height / 2;
+            ctx.save(); ctx.translate(cx, cy);
 
-function openIDrum32() {
-  window.open("https://lavandaaudit.github.io/ibonarium.drum.machine.32.v1.3/", "_blank");
-}
+            ctx.save();
+            ctx.rotate(t * 0.08);
+            ctx.strokeStyle = 'rgba(0, 180, 255, 0.15)';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.arc(0, 0, r * 1.15, 0, 6.28); ctx.stroke();
+            for (let i = 0; i < 360; i += 5) {
+                const a = i * Math.PI / 180;
+                const len = i % 45 === 0 ? 10 : (i % 10 === 0 ? 5 : 2);
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * r * 1.1, Math.sin(a) * r * 1.1);
+                ctx.lineTo(Math.cos(a) * (r * 1.1 + len), Math.sin(a) * (r * 1.1 + len));
+                ctx.strokeStyle = i % 45 === 0 ? 'rgba(0, 255, 255, 0.5)' : 'rgba(0, 180, 255, 0.2)';
+                ctx.stroke();
+            }
+            ctx.restore();
 
-function openEcoSystem() {
-  window.open("https://lavandaaudit.github.io/ibonarium.eco.system.radar/", "_blank");
-}
+            ctx.save();
+            ctx.rotate(-t * 0.2);
+            ctx.setLineDash([2, 12]);
+            ctx.strokeStyle = 'rgba(0, 255, 255, 0.1)';
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 0, 6.28); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
 
-function openOceanLab() {
-  window.open("https://lavandaaudit.github.io/ocean.ibonarium.live.lab/", "_blank");
-}
+            ctx.strokeStyle = 'rgba(0, 180, 255, 0.08)';
+            [0.2, 0.4, 0.6, 0.8, 1.0].forEach(fr => {
+                ctx.beginPath(); ctx.arc(0, 0, r * fr, 0, 6.28); ctx.stroke();
+            });
 
-function openHumanityLab() {
-  window.open("https://lavandaaudit.github.io/chronos7d.ua/", "_blank");
-}
+            const keys = [
+                { k: 'seismic', l: 'SEISMIC', threshold: 0.7, alertName: 'SEISMIC SHIFT' },
+                { k: 'magnetic', l: 'MAGNETIC', threshold: 0.7, alertName: 'MAG. ANOMALY' },
+                { k: 'solar_wind', l: 'SOL.WIND', threshold: 0.7, alertName: 'SOLAR STORM' },
+                { k: 'atmosphere_temp', l: 'TEMP', threshold: 0.8, alertName: 'THERMAL SPIKE' },
+                { k: 'air_quality_aqi', l: 'AQI', src: earthEnvData, max: 200, threshold: 0.5, alertName: 'AQI WARNING' },
+                { k: 'precipitation', l: 'RAIN', threshold: 0.6, alertName: 'HEAVY RAIN' },
+                { k: 'chaos', l: 'CHAOS', threshold: 0.8, alertName: 'CHAOS INDEX HI' },
+                { k: 'solar_radiation', l: 'SOL.RAD', threshold: 0.7, alertName: 'RAD. ALERT' }
+            ];
+            const step = 6.28 / keys.length;
 
-function openAgroLab() {
-  window.open("https://lavandaaudit.github.io/v5agro/", "_blank");
-}
+            ctx.beginPath();
+            keys.forEach((d, i) => {
+                let v = (d.src ? d.src[d.k] : realData[d.k]) || 0; if (d.max) v /= d.max; v = Math.max(0.1, Math.min(1, v));
+                const rr = (v + Math.sin(t * 1.2 + i) * 0.03 * realData.chaos) * r;
+                const a = i * step - 1.57; const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+                i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            });
+            ctx.closePath();
+            const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+            grad.addColorStop(0, 'rgba(0, 100, 255, 0.05)');
+            grad.addColorStop(0.7, 'rgba(0, 255, 150, 0.08)');
+            grad.addColorStop(1, 'rgba(255, 50, 0, 0.2)');
+            ctx.fillStyle = grad; ctx.fill();
+            ctx.strokeStyle = 'rgba(0, 255, 255, 0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
 
-function openPhGeoLab() {
-  window.open("https://lavandaaudit.github.io/test2/", "_blank");
-}
+            keys.forEach((d, i) => {
+                let rawV = (d.src ? d.src[d.k] : realData[d.k]) || 0;
+                let v = rawV; if (d.max) v /= d.max; v = Math.max(0.1, Math.min(1, v));
+                const rr = (v + Math.sin(t * 1.2 + i) * 0.03 * realData.chaos) * r;
+                const a = i * step - 1.57;
+                const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
 
-// ================= TRANSLATOR LINK =================
-const translatorLink = document.getElementById("translatorLink");
+                ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.28); ctx.fillStyle = '#fff'; ctx.fill();
+                ctx.shadowBlur = v > 0.7 ? 15 : 8; ctx.shadowColor = v > 0.7 ? '#f00' : '#0ff'; ctx.stroke(); ctx.shadowBlur = 0;
 
-translatorLink.onclick = (e) => {
-  e.preventDefault();
-  window.open("https://lavandaaudit.github.io/live.monitor.lab/", "_blank");
-};
+                if (canvas.width > 550) {
+                    const labelDist = r + 45 + (Math.sin(t * 0.5) * 5);
+                    const lx = Math.cos(a) * labelDist, ly = Math.sin(a) * labelDist;
+                    ctx.fillStyle = `rgba(0, 220, 255, ${0.4 + breathScale * 0.4})`; ctx.font = '10px Courier New';
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText(d.l, lx, ly);
+                    ctx.beginPath(); ctx.moveTo(Math.cos(a) * (rr + 5), Math.sin(a) * (rr + 5)); ctx.lineTo(Math.cos(a) * (labelDist - 10), Math.sin(a) * (labelDist - 10));
+                    ctx.strokeStyle = 'rgba(0, 255, 255, 0.15)'; ctx.stroke();
+                }
 
-// ================= FLOATING FORMULAS =================
-const formulas = [
-  "E = mc²",
-  "F = ma",
-  "∇·E = ρ/ε₀",
-  "∇×B = μ₀J",
-  "Δx·Δp ≥ ħ/2",
-  "iħ∂ψ/∂t = Ĥψ",
-  "S = k·lnΩ",
-  "a² + b² = c²",
-  "e^{iπ} + 1 = 0",
-  "lim x→∞ (1+1/x)^x = e",
-  "∂L/∂q − d/dt(∂L/∂q̇) = 0",
-  "R_{μν} − ½Rg_{μν} = 8πT_{μν}",
-  "φ(t) = A·sin(ωt + φ₀)"
-];
+                if (v >= d.threshold) {
+                    const alertBreath = Math.sin(t * 10) * 0.5 + 0.5;
+                    ctx.save();
+                    ctx.translate(x, y);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 15 + alertBreath * 10, 0, 6.28);
+                    ctx.strokeStyle = `rgba(255, 50, 0, ${0.3 * (1 - alertBreath)})`;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    const tx = Math.cos(a) * 30, ty = Math.sin(a) * 30;
+                    ctx.fillStyle = `rgba(255, 0, 0, ${0.5 + alertBreath * 0.5})`;
+                    ctx.font = 'bold 9px Courier New';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('!ALERT!', tx, ty);
+                    ctx.font = '8px Courier New';
+                    ctx.fillText(d.alertName, tx, ty + 10);
+                    ctx.strokeStyle = `rgba(255, 0, 0, ${0.3 + alertBreath * 0.4})`;
+                    ctx.beginPath();
+                    ctx.moveTo(tx - 25, ty - 5); ctx.lineTo(tx - 25, ty + 15);
+                    ctx.moveTo(tx + 25, ty - 5); ctx.lineTo(tx + 25, ty + 15);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            });
 
-const layer = document.getElementById("formulaLayer");
+            ctx.restore();
+        }
 
-function spawnFormula() {
-  const f = document.createElement("div");
+        let t = 0;
+        function loop() {
+            t += 0.016;
+            ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            const chaos = realData.chaos, cx = canvas.width / 2 + (canvas.width > 900 ? 50 : 0), cy = canvas.height / 2;
 
-  f.className = "formula";
-  f.textContent = formulas[Math.floor(Math.random()*formulas.length)];
-  f.style.left = Math.random() * 80 + 10 + "%";
-  f.style.top = Math.random() * 80 + 10 + "%";
-  f.style.animationDuration = (12 + Math.random()*10) + "s";
+            stars.forEach(s => {
+                const tw = Math.sin(t * s.twinkle * 12 + s.x * 0.008) * 0.18 * (1 - chaos * 0.3);
+                ctx.fillStyle = `rgba(220,235,255,${Math.max(0.08, s.baseAlpha + tw).toFixed(3)})`;
+                ctx.fillRect(s.x, s.y, s.size, s.size);
+            });
 
-  layer.appendChild(f);
+            drawSystemTopology();
 
-  setTimeout(() => f.remove(), 22000);
-}
+            formulaObjs.forEach(f => {
+                f.alpha = Math.sin(t * 0.5 + f.phase) * 0.5 + 0.5;
+                ctx.fillStyle = `rgba(180,255,200,${f.alpha * 0.25})`;
+                ctx.font = '16px Courier New'; ctx.fillText(f.text, f.x + Math.sin(t) * 10, f.y + Math.cos(t) * 10);
+            });
 
-setInterval(spawnFormula, 2600);
+            drawCombinedGrid(); drawSolarGrid(); drawEarthEnvGrid(); drawStressGrids();
 
-</script>
+            if (canvas.width > 1200) {
+                const w = 180, h = 80, mx = canvas.width - 420;
+                drawGraphHelper('SOLAR KP-INDEX', kpHistory, mx, 80, w, h, 'rgba(255, 200, 0, 0.8)', 9, '');
+                const maxBtc = btcHistory.length ? Math.max(...btcHistory) * 1.05 : 100000;
+                drawGraphHelper('BTC/USD VALUE', btcHistory, mx, 190, w, h, 'rgba(0, 255, 100, 0.8)', maxBtc, '$');
+                drawGraphHelper('EUROPEAN AQI', aqiHistory, mx, 300, w, h, 'rgba(100, 200, 255, 0.8)', 200, '');
+                drawGraphHelper('SOLAR WIND VEL', solarWindHistory, mx, 410, w, h, 'rgba(255, 100, 255, 0.8)', 1000, 'km/s');
+                drawGraphHelper('LOCAL WIND SPEED', windHistory, mx, 520, w, h, 'rgba(0, 200, 255, 0.8)', 50, 'km/h');
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        /* ==================================================================
+           INIT
+           ================================================================== */
+        loop();
+        startCats();
+
+
+
+    </script>
 </body>
+
 </html>
